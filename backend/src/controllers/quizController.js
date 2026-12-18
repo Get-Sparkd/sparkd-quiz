@@ -3,6 +3,8 @@ import { getQuizConfig, updateQuizConfig } from '../services/quizService.js';
 import { scoreAnswers } from '../services/scoringService.js';
 import { normalizePhoneE164, normalizeInstagram, normalizeSource } from '../services/leadService.js';
 import { syncBrevoContact } from '../services/brevoService.js';
+import { attemptAdminLogin } from '../services/adminLoginService.js';
+import { env } from '../config/env.js';
 import {
   saveSubmission,
   listSubmissions,
@@ -69,7 +71,30 @@ const configSchema = z.object({
     .min(3),
 });
 
+const loginSchema = z.object({
+  password: z.string().min(1, 'password is required'),
+});
+
 export class QuizController {
+  async adminLogin(body, ip) {
+    // 1. Validate the payload at the boundary
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success) {
+      return { error: '1. Password is required', status: 401 };
+    }
+    // 2. Check the password (timing-safe, rate-limited, fails closed when
+    //    ADMIN_PASSWORD / ADMIN_TOKEN are not configured on the server)
+    const result = attemptAdminLogin({
+      password: parsed.data.password,
+      ip: ip || 'unknown',
+      adminPassword: env.adminPassword,
+      adminToken: env.adminToken,
+    });
+    // 3. Small friction on failure so guessing is slow
+    if (result.error) await new Promise((resolve) => setTimeout(resolve, 400));
+    return result;
+  }
+
   async getConfig() {
     // 1. Load the active quiz config (DB first, seed fallback)
     return getQuizConfig();

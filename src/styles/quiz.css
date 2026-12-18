@@ -448,6 +448,11 @@ textarea { resize: vertical; }
 
 /* ── Coach panel (same tokens — not a different app) ─────────────────────── */
 .admin h1 { margin: 14px 0 6px; }
+/* Password gate: login card only, centred, nothing else on screen. */
+.admin-login .login-card { max-width: 420px; margin: 28px auto 0; }
+.admin-login .login-card h1 { margin: 8px 0 18px; }
+.admin-login .login-card .cta { margin-bottom: 0; }
+.admin-login .login-card .error { margin: 12px 0 0; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .admin-actions .cta, .admin-actions .ghost { width: auto; max-width: none; margin: 0; }
 .lead-row {

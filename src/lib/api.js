@@ -23,6 +23,19 @@ function adminHeaders(token) {
   return { 'x-admin-token': token, 'Content-Type': 'application/json' };
 }
 
+// Coach login: exchange the typed password for the internal admin token.
+// The password is sent once, over the wire, and never stored by the client.
+export async function adminLogin(password) {
+  const res = await fetch(`${base}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `login failed: ${res.status}`);
+  return body.data.token;
+}
+
 export async function fetchLeads(token) {
   const res = await fetch(`${base}/api/admin/submissions`, { headers: adminHeaders(token) });
   const body = await res.json();

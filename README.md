@@ -108,7 +108,10 @@ only in env; never in frontend code (this repo is PUBLIC).
 
 Everything is config-driven — no code changes needed:
 
-- **Coach panel:** open `/#/admin`, enter the `ADMIN_TOKEN`, "Edit quiz
+- **Coach panel:** open `/#/admin` and sign in with the coach password
+  (`ADMIN_PASSWORD`, set in env only — the server exchanges it for the
+  internal `ADMIN_TOKEN`; the token is kept in sessionStorage, never
+  typed). Then "Edit quiz
   config", edit the JSON (title, hook, pillars, statements, scale labels,
   qualifiers, open question, diagnoses, fix headlines, video URLs, DM /
   apply links), save. Stored in Mongo (`QuizConfig`), served by
@@ -127,13 +130,16 @@ Everything is config-driven — no code changes needed:
 - React + Vite frontend at repo root; Node + Express backend in `backend/`
 - MongoDB via mongoose: `QuizConfig`, `Submission`
 - Vercel Services (`vercel.json`): frontend + `/api` + `/health` on one domain
-- Coach panel auth: `x-admin-token` matching `ADMIN_TOKEN`, or — when no
-  token is set — an `x-coach-email` in `COACH_EMAILS` (env only, never code)
+- Coach panel login: `POST /api/admin/login` checks the typed password
+  against `ADMIN_PASSWORD` (timing-safe, rate-limited, fails closed when
+  unset) and returns the internal `ADMIN_TOKEN`. API auth stays
+  `x-admin-token` matching `ADMIN_TOKEN`, or — when no token is set — an
+  `x-coach-email` in `COACH_EMAILS` (env only, never code)
 
 ## Run locally
 
 ```bash
-cp .env.example .env   # fill in MONGODB_URI, ADMIN_TOKEN, COACH_EMAILS, BREVO_*
+cp .env.example .env   # fill in MONGODB_URI, ADMIN_TOKEN, ADMIN_PASSWORD, COACH_EMAILS, BREVO_*
 npm run setup
 npm run dev            # client :5173, server :4000
 npm test               # backend tests (scoring, lead, brevo)
@@ -151,6 +157,7 @@ for demos, not for collecting leads.
 | `GET /health` | — | `{ status, db }` |
 | `GET /api/quiz` | — | Active quiz config |
 | `POST /api/submissions` | — | Score + store a lead, sync Brevo, return result |
+| `POST /api/admin/login` | password | Exchange `ADMIN_PASSWORD` for the admin token |
 | `GET /api/admin/submissions` | coach | List submissions |
 | `GET /api/admin/submissions/:id` | coach | One submission + answers |
 | `GET /api/admin/submissions/export.csv` | coach | Leads CSV |

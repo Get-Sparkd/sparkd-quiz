@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { seedQuiz } from './config/quizConfig.js';
-import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig } from './lib/api.js';
+import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin } from './lib/api.js';
 import { BrandLockup } from './components/BrandLockup.jsx';
 import {
   spring,
@@ -514,21 +514,63 @@ export function FixPage({ config, bottleneckId }) {
   );
 }
 
+const ADMIN_SESSION_KEY = 'sparkd-quiz-admin-session';
+
 function Admin({ config, onConfigSaved }) {
   const page = usePageProps();
   const v = useVariants();
-  const [token, setToken] = useState(localStorage.getItem('sparkd-quiz-admin') || '');
+  // The internal ADMIN_TOKEN lives in sessionStorage ONLY (gone when the
+  // tab closes). The old localStorage copy is cleared on first load.
+  const [token, setToken] = useState(() => sessionStorage.getItem(ADMIN_SESSION_KEY) || '');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
   const [leads, setLeads] = useState(null);
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState('');
 
-  async function loadLeads() {
+  useEffect(() => { localStorage.removeItem('sparkd-quiz-admin'); }, []);
+
+  function logOut() {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    setToken('');
+    setLeads(null);
+    setSelected(null);
+    setDraft('');
+    setMessage('');
+    setLoginError('');
+  }
+
+  async function loadLeads(tok = token) {
     try {
-      localStorage.setItem('sparkd-quiz-admin', token);
-      setLeads(await fetchLeads(token));
+      setLeads(await fetchLeads(tok));
       setMessage('');
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      // A rejected token means the session is no longer valid — back to login.
+      if (/authorization/i.test(err.message)) { logOut(); setLoginError('Your session has ended — sign in again.'); return; }
+      setMessage(err.message);
+    }
+  }
+
+  // Arriving with a session token already present -> panel loads directly.
+  useEffect(() => { if (token) loadLeads(token); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  async function onLogin(event) {
+    event.preventDefault();
+    setSigningIn(true);
+    setLoginError('');
+    try {
+      const issued = await adminLogin(password);
+      setPassword('');
+      sessionStorage.setItem(ADMIN_SESSION_KEY, issued);
+      setToken(issued);
+      await loadLeads(issued);
+    } catch (err) {
+      setLoginError(err.message);
+    } finally {
+      setSigningIn(false);
+    }
   }
   async function downloadCsv() {
     const res = await fetch('/api/admin/submissions/export.csv', { headers: { 'x-admin-token': token } });
@@ -547,6 +589,37 @@ function Admin({ config, onConfigSaved }) {
     } catch (err) { setMessage(err.message); }
   }
 
+  // Password gate: until login succeeds, the login screen is ALL that
+  // renders — no submissions, no config editor, no panel content.
+  if (!token) {
+    return (
+      <motion.main className="admin admin-login" {...page}>
+        <motion.div variants={v.container} initial="hidden" animate="show">
+          <motion.div variants={v.item}>
+            <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} />
+          </motion.div>
+          <motion.form className="card login-card" variants={v.item} onSubmit={onLogin}>
+            <p className="eyebrow" style={{ color: 'var(--sazon-gold)', margin: 0 }}>Coach</p>
+            <h1 className="display">Sign in</h1>
+            <label>Password
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+            {loginError ? <p className="error" role="alert">{loginError}</p> : null}
+            <motion.button type="submit" className="cta leopard-cta" whileTap={v.tapButton} disabled={signingIn}>
+              {signingIn ? 'Signing in…' : 'Sign in'}
+            </motion.button>
+          </motion.form>
+        </motion.div>
+      </motion.main>
+    );
+  }
+
   return (
     <motion.main className="admin" {...page}>
       <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
@@ -554,11 +627,9 @@ function Admin({ config, onConfigSaved }) {
         <motion.div variants={v.item}>
           <p className="eyebrow" style={{ color: 'var(--sazon-gold)', margin: '14px 0 0' }}>Coach</p>
           <h1 className="display">Coach panel</h1>
-          <label>Coach token (ADMIN_TOKEN)
-            <input type="password" value={token} onChange={(e) => setToken(e.target.value)} />
-          </label>
           <div className="admin-actions">
-            <motion.button type="button" className="cta leopard-cta" whileTap={v.tapButton} onClick={loadLeads}>Load submissions</motion.button>
+            <motion.button type="button" className="cta leopard-cta" whileTap={v.tapButton} onClick={() => loadLeads()}>Load submissions</motion.button>
+            <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={logOut}>Log out</motion.button>
             <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={downloadCsv}>Export leads CSV</motion.button>
             <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={() => setDraft(JSON.stringify(config, null, 2))}>Edit quiz config</motion.button>
           </div>
@@ -617,6 +688,16 @@ export function App() {
   const [leadName, setLeadName] = useState('');
   // ?source= is captured once on load and kept in state for the submission.
   const [sourceRaw] = useState(() => new URLSearchParams(window.location.search).get('source') || '');
+  // Hash route tracked in state: read on load AND on every hashchange, so
+  // typing /#/admin or clicking a link in the running app actually shows
+  // the coach page (previously the hash was only read during render, and
+  // nothing re-rendered when it changed).
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHashChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     fetchQuiz().then(setConfig).catch(() => setConfig(seedQuiz));
@@ -634,7 +715,7 @@ export function App() {
   }, [result]);
 
   let current;
-  if (window.location.hash === '#/admin') {
+  if (hash === '#/admin') {
     current = <Admin key="admin" config={config} onConfigSaved={setConfig} />;
   } else if (screen === 'fix' || window.location.pathname === '/fix') {
     current = <FixPage key="fix" config={config} bottleneckId={fixBottleneck} />;

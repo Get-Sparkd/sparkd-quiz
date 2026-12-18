@@ -11,6 +11,9 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   mongodbUri: process.env.MONGODB_URI || '',
   adminToken: process.env.ADMIN_TOKEN || '',
+  // Coach panel login password (typed by Diana/Jake; checked server-side,
+  // exchanged for adminToken — see adminLoginService). Env only, never code.
+  adminPassword: process.env.ADMIN_PASSWORD || '',
   // Brevo (server-side only — never exposed to the frontend)
   brevoApiKey: process.env.BREVO_API_KEY || '',
   brevoStuckListId: process.env.BREVO_STUCK_LIST_ID || '',
