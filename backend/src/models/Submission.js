@@ -17,8 +17,6 @@ const submissionSchema = new mongoose.Schema(
     sourceRaw: String,
     // Whether the Brevo contact sync succeeded for this submission
     brevoSynced: { type: Boolean, default: false },
-    // Whether the row was added to the STUCK Quiz Leads Google Sheet
-    sheetSynced: { type: Boolean, default: false },
     // Qualifier answers (keys = qualifier ids, e.g. ageRange)
     qualifiers: { type: Map, of: String, default: {} },
     // Open-ended answer from the bottom of the scorecard

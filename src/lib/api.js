@@ -19,21 +19,6 @@ export async function submitQuiz(payload) {
   return body.data;
 }
 
-// Funnel counts (viewed / started). Fire-and-forget: a failed count must
-// never interrupt the quiz. keepalive lets it finish if the page changes.
-export function trackEvent(type, source) {
-  try {
-    fetch(`${base}/api/events`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, source: source || '' }),
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    // ignore
-  }
-}
-
 function adminHeaders(token) {
   return { 'x-admin-token': token, 'Content-Type': 'application/json' };
 }

@@ -3,8 +3,6 @@ import { getQuizConfig, updateQuizConfig } from '../services/quizService.js';
 import { scoreAnswers } from '../services/scoringService.js';
 import { normalizePhoneE164, normalizeInstagram, normalizeSource } from '../services/leadService.js';
 import { syncBrevoContact } from '../services/brevoService.js';
-import { appendLeadRow } from '../services/googleSheetsService.js';
-import { recordFunnelEvent } from '../services/funnelService.js';
 import { attemptAdminLogin } from '../services/adminLoginService.js';
 import { env } from '../config/env.js';
 import {
@@ -43,11 +41,11 @@ const configSchema = z.object({
   allDiagnosis: z.string().optional().default(''),
   allFixFirst: z.string().optional().default(''),
   qualifiers: z
-    .array(z.object({ id: z.string().min(1), label: z.string().min(1), options: z.array(z.string()).min(1) }))
+    .array(z.object({ id: z.string().min(1), label: z.string().min(1), options: z.array(z.string()).min(1), image: z.string().optional().default(''), imageAlt: z.string().optional().default('') }))
     .optional()
     .default([]),
   openQuestion: z
-    .object({ id: z.string().min(1), label: z.string().min(1), placeholder: z.string().optional().default('') })
+    .object({ id: z.string().min(1), label: z.string().min(1), placeholder: z.string().optional().default(''), image: z.string().optional().default(''), imageAlt: z.string().optional().default('') })
     .optional(),
   scale: z
     .array(z.object({ value: z.number(), label: z.string(), tone: z.string().optional().default('') }))
@@ -69,13 +67,8 @@ const configSchema = z.object({
     )
     .length(3),
   statements: z
-    .array(z.object({ id: z.string().min(1), pillarId: z.string().min(1), text: z.string().min(1) }))
+    .array(z.object({ id: z.string().min(1), pillarId: z.string().min(1), text: z.string().min(1), image: z.string().optional().default(''), imageAlt: z.string().optional().default('') }))
     .min(3),
-});
-
-const eventSchema = z.object({
-  type: z.enum(['viewed', 'started']),
-  source: z.string().optional().default(''),
 });
 
 const loginSchema = z.object({
@@ -159,18 +152,7 @@ export class QuizController {
     };
     const brevo = await syncBrevoContact(lead);
 
-    // 7. Add the row to the STUCK Quiz Leads Sheet (failure never blocks)
-    const sheet = await appendLeadRow({
-      ...lead,
-      openAnswer: input.openAnswer,
-      answers: input.answers,
-      scores: scored.data.scores,
-    });
-
-    // 8. Count "finished" in the funnel (Mongo + Sheet Funnel tab)
-    await recordFunnelEvent('finished', source);
-
-    // 9. Store the submission with consent, source and sync state
+    // 7. Store the submission with consent, source and sync state
     const saved = await saveSubmission({
       quizSlug: config.slug,
       name: lead.name,
@@ -182,7 +164,6 @@ export class QuizController {
       source,
       sourceRaw,
       brevoSynced: brevo.data.synced,
-      sheetSynced: sheet.data.synced,
       qualifiers: input.qualifiers,
       openAnswer: input.openAnswer,
       openQuestionId: config.openQuestion?.id || '',
@@ -191,24 +172,11 @@ export class QuizController {
       bottleneckPillarId: scored.data.bottleneckPillarId,
     });
 
-    // 10. Return the result for the results screen
+    // 8. Return the result for the results screen
     return {
       data: { ...scored.data, stored: saved.data?.stored ?? false, submissionId: saved.data?.id },
       status: 201,
     };
-  }
-
-  async trackEvent(body) {
-    // 1. Validate: only viewed/started come from the browser ("finished"
-    //    is counted server-side on a real submission)
-    const parsed = eventSchema.safeParse(body);
-    if (!parsed.success) {
-      return { error: '1. Event type must be viewed or started', status: 422 };
-    }
-    // 2. Same ?source= normalization as submissions
-    const { source } = normalizeSource(parsed.data.source);
-    // 3. Count it (never blocks the quiz)
-    return recordFunnelEvent(parsed.data.type, source);
   }
 
   async updateConfig(body) {

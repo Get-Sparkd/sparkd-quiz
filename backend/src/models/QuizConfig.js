@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 const quizConfigSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true },
-    seedVersion: Number,
     title: String,
     brandName: String,
     subBrand: String,
@@ -18,8 +17,8 @@ const quizConfigSchema = new mongoose.Schema(
     applyUrl: String,
     allDiagnosis: String,
     allFixFirst: String,
-    qualifiers: [{ id: String, label: String, options: [String] }],
-    openQuestion: { id: String, label: String, placeholder: String },
+    qualifiers: [{ id: String, label: String, options: [String], image: String, imageAlt: String }],
+    openQuestion: { id: String, label: String, placeholder: String, image: String, imageAlt: String },
     scale: [{ value: Number, label: String, tone: String }],
     pillars: [
       {
@@ -35,7 +34,7 @@ const quizConfigSchema = new mongoose.Schema(
         videoPlaceholder: String,
       },
     ],
-    statements: [{ id: String, pillarId: String, text: String }],
+    statements: [{ id: String, pillarId: String, text: String, image: String, imageAlt: String }],
   },
   { timestamps: true },
 );

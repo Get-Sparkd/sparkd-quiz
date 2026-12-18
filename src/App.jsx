@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { seedQuiz } from './config/quizConfig.js';
-import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin, trackEvent } from './lib/api.js';
+import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin } from './lib/api.js';
 import { BrandLockup } from './components/BrandLockup.jsx';
+import { resolveQuestionImage } from './lib/questionImages.js';
 import {
   spring,
   tap,
@@ -45,6 +46,27 @@ function useVariants() {
 
 function firstNameOf(name) {
   return String(name || '').trim().split(/\s+/)[0] || '';
+}
+
+// Per-question photo, in the space under the header. The src comes from the
+// quiz config (`image` per statement/qualifier/open question — a bundled
+// file name or a URL Diana sets in the coach panel). Renders nothing when
+// the config has no resolvable image, so a screen never shows a broken img.
+// Motion matches the screen transition system; reduced-motion = instant.
+function QuestionImage({ image, id, alt, compact = false }) {
+  const mp = useMotionPreferences();
+  const src = resolveQuestionImage(image, id);
+  if (!src) return null;
+  return (
+    <motion.figure
+      className={`q-image ${compact ? 'q-image--compact' : ''}`}
+      initial={mp.initial({ opacity: 0, scale: 0.97 })}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={mp.spring(spring.smooth)}
+    >
+      <img src={src} alt={alt || ''} loading="eager" decoding="async" />
+    </motion.figure>
+  );
 }
 
 function Landing({ config, onStart }) {
@@ -103,7 +125,7 @@ function Scorecard({ config, sourceRaw, onResult }) {
   const advanceTimer = useRef(null);
 
   // Paged flow (Jake's direction, supersedes the V2 single-page scorecard):
-  // one question per screen — 9 statements, qualifier 1, qualifier 2,
+  // one question per screen — 12 statements, qualifier 1, qualifier 2,
   // open question, then ONE contact screen at the very end.
   const qualifierList = config.qualifiers || [];
   const steps = [
@@ -118,15 +140,6 @@ function Scorecard({ config, sourceRaw, onResult }) {
 
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
-
-  // Funnel: "started" = her first answer, counted once per visit.
-  const startedSent = useRef(false);
-  useEffect(() => {
-    if (!startedSent.current && Object.keys(answers).length > 0) {
-      startedSent.current = true;
-      trackEvent('started', sourceRaw);
-    }
-  }, [answers, sourceRaw]);
 
   function goTo(next) {
     setDirection(next > step ? 1 : -1);
@@ -194,6 +207,7 @@ function Scorecard({ config, sourceRaw, onResult }) {
     body = (
       <div className="qscreen">
         <p className="eyebrow q-eyebrow">Part {partIndex + 1} · {pillar?.name}</p>
+        <QuestionImage image={statement.image} id={statement.id} alt={statement.imageAlt} />
         <h1 className={`display q-text ${statement.text.length > 90 ? 'q-text--long' : ''}`}>{statement.text}</h1>
         <div className="scale-stack">
           {config.scale.map((option) => {
@@ -219,6 +233,7 @@ function Scorecard({ config, sourceRaw, onResult }) {
     body = (
       <div className="qscreen">
         <p className="eyebrow q-eyebrow">Quick question</p>
+        <QuestionImage image={q.image} id={q.id} alt={q.imageAlt} />
         <h1 className="display q-text">{q.label}</h1>
         <div className="scale-stack">
           {q.options.map((option) => {
@@ -243,10 +258,11 @@ function Scorecard({ config, sourceRaw, onResult }) {
     body = (
       <div className="qscreen">
         <p className="eyebrow q-eyebrow">One more thing</p>
+        <QuestionImage image={config.openQuestion?.image} id={config.openQuestion?.id} alt={config.openQuestion?.imageAlt} compact />
         <h1 className="display q-text q-text--open">{config.openQuestion?.label}</h1>
         <textarea
           className="q-open"
-          rows={4}
+          rows={3}
           placeholder={config.openQuestion?.placeholder || ''}
           value={openAnswer}
           onChange={(e) => setOpenAnswer(e.target.value)}
@@ -707,16 +723,6 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-
-  // Funnel: "viewed" = the landing page loaded (not the coach page or a
-  // direct /fix link), counted once per page load.
-  const viewedSent = useRef(false);
-  useEffect(() => {
-    if (viewedSent.current) return;
-    viewedSent.current = true;
-    if (window.location.hash === '#/admin' || window.location.pathname === '/fix') return;
-    trackEvent('viewed', sourceRaw);
-  }, [sourceRaw]);
 
   useEffect(() => {
     fetchQuiz().then(setConfig).catch(() => setConfig(seedQuiz));

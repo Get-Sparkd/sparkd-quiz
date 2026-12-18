@@ -295,10 +295,13 @@ textarea { resize: vertical; }
   max-width: 420px;
   margin: 0 auto;
 }
-.scale-pill--large {
-  min-height: 60px;
+/* Double-class selector on purpose: the base .scale-pill rule lives later
+   in this file at equal specificity, so a single-class --large rule loses
+   the cascade and the pills silently render at the 48px base size. */
+.scale-pill.scale-pill--large {
+  min-height: 56px;
   font-size: 1.05rem;
-  padding: 14px 18px;
+  padding: 12px 16px;
   width: 100%;
 }
 .scale-pill.selected.selected-neutral {
@@ -325,6 +328,52 @@ textarea { resize: vertical; }
   .qscreen { padding-top: 20px; }
   .q-text { font-size: clamp(1.45rem, 4.8vw, 2rem); margin-bottom: 24px; }
   .q-count { margin-top: 20px; }
+}
+/* Per-question photo: wide card under the header, Sazon surface treatment */
+.q-image {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 156px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--sazon-border);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  background: var(--sazon-surface);
+  flex: 0 0 auto;
+}
+/* One shared warm grade for the whole photo set, so images from different
+   generations read as one shoot against the app's soft white/gold surfaces:
+   a gentle saturation mute + brightness lift + warm tint on every photo,
+   plus a uniform warm wash overlay. Subtle on purpose — food and people
+   still look natural. */
+.q-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: saturate(0.94) brightness(1.03) contrast(0.98) sepia(0.1);
+}
+.q-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(176, 141, 87, 0.07);
+  pointer-events: none;
+}
+/* With a photo on screen, tighten the rhythm so statement + pills + photo
+   still fit a phone viewport without scrolling (tap targets unchanged). */
+.scorecard--paged .qscreen { padding-top: 8px; padding-bottom: 8px; }
+.scorecard--paged .q-text { margin-bottom: 14px; }
+.scorecard--paged .q-eyebrow { margin-bottom: 8px; }
+.scorecard--paged .scale-stack { gap: 8px; }
+/* The open screen carries a textarea + two buttons under the photo, so its
+   photo runs shorter to keep the whole screen in one viewport. */
+.q-image.q-image--compact { height: 108px; margin-bottom: 12px; }
+@media (max-height: 740px) {
+  .q-image { height: 120px; margin-bottom: 12px; }
+  .q-image.q-image--compact { height: 96px; }
 }
 .q-open { max-width: 480px; margin: 0 auto 22px; text-align: left; }
 .qscreen .cta { margin-left: auto; margin-right: auto; }

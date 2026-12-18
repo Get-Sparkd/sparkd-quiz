@@ -17,30 +17,11 @@ export async function getQuizConfig() {
 
 export async function seedQuizConfig() {
   if (dbStatus() !== 'connected') return;
-  // 1. Insert the seed if there is no config yet
   await QuizConfig.updateOne(
     { slug: seedQuiz.slug },
     { $setOnInsert: seedQuiz },
     { upsert: true },
   );
-  // 2. Upgrade an older live config when the seed's questions changed
-  //    (e.g. the Dec 17 cut from 12 to 9). Pillar video URLs already set
-  //    in the coach panel are kept.
-  const live = await QuizConfig.findOne({ slug: seedQuiz.slug }).lean();
-  if (live && (live.seedVersion || 1) < seedQuiz.seedVersion) {
-    const next = upgradedConfig(live, seedQuiz);
-    await QuizConfig.replaceOne({ slug: seedQuiz.slug }, next);
-    console.log(JSON.stringify({ event: 'quiz.seed_upgraded', from: live.seedVersion || 1, to: seedQuiz.seedVersion }));
-  }
-}
-
-// Pure: the new seed, keeping video URLs the coach already filled in.
-export function upgradedConfig(live, seed) {
-  const videoById = new Map((live.pillars || []).map((p) => [p.id, p.videoUrl || '']));
-  return {
-    ...seed,
-    pillars: seed.pillars.map((p) => ({ ...p, videoUrl: videoById.get(p.id) || p.videoUrl || '' })),
-  };
 }
 
 export async function updateQuizConfig(next) {
