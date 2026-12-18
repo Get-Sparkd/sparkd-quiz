@@ -245,6 +245,93 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgb(var(--sazon-gold-rgb) / 0.15);
 }
 textarea { resize: vertical; }
+.consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  color: var(--sazon-muted);
+  cursor: pointer;
+}
+.consent input {
+  width: auto;
+  margin-top: 3px;
+  flex: 0 0 auto;
+  accent-color: var(--sazon-burgundy);
+}
+.cta-outline {
+  background: #fff;
+  color: var(--sazon-espresso);
+  border: 1px solid var(--sazon-border);
+  box-shadow: var(--shadow-card);
+}
+.apply-link { font-size: 1rem; }
+
+/* ── Paged quiz flow (one question per screen) ───────────────────────────── */
+.scorecard--paged { min-height: 100vh; display: flex; flex-direction: column; }
+.qwrap { flex: 1; display: flex; }
+.qscreen {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 4px 24px;
+}
+.q-eyebrow { color: var(--sazon-gold); margin: 0 0 14px; }
+.q-text {
+  font-size: clamp(1.65rem, 5.2vw, 2.3rem);
+  line-height: 1.25;
+  margin: 0 auto 34px;
+  max-width: 22ch;
+}
+.q-text--open { max-width: 30ch; }
+.scale-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.scale-pill--large {
+  min-height: 60px;
+  font-size: 1.05rem;
+  padding: 14px 18px;
+  width: 100%;
+}
+.scale-pill.selected.selected-neutral {
+  background: var(--sazon-burgundy);
+  border-color: var(--sazon-burgundy);
+  color: var(--sazon-cream-text);
+}
+.q-count { color: var(--sazon-muted); font-size: 0.95rem; font-weight: 600; margin: 30px 0 0; }
+.q-text--long { font-size: clamp(1.35rem, 4.4vw, 1.8rem); }
+.progress-text--paged {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--sazon-cocoa);
+  margin-top: 7px;
+}
+.back-btn {
+  min-height: 48px;
+  padding: 10px 22px;
+  font-weight: 600;
+  color: var(--sazon-cocoa);
+}
+/* Short screens: shrink the statement a touch, never the tap targets */
+@media (max-height: 740px) {
+  .qscreen { padding-top: 20px; }
+  .q-text { font-size: clamp(1.45rem, 4.8vw, 2rem); margin-bottom: 24px; }
+  .q-count { margin-top: 20px; }
+}
+.q-open { max-width: 480px; margin: 0 auto 22px; text-align: left; }
+.qscreen .cta { margin-left: auto; margin-right: auto; }
+.qscreen--contact { justify-content: flex-start; text-align: left; }
+.qscreen--contact .q-eyebrow, .qscreen--contact .q-text { text-align: center; margin-left: auto; margin-right: auto; }
+.contact-fields { width: 100%; max-width: 440px; margin: 0 auto; }
+.back-btn { margin: 6px auto 0; font-size: 0.95rem; }
 
 /* ── Statements & scale ──────────────────────────────────────────────────── */
 .statement {
@@ -344,7 +431,7 @@ textarea { resize: vertical; }
   line-height: 1.15;
   margin: 16px 0 10px;
 }
-.video-area iframe, .booking-area iframe {
+.video-area iframe {
   width: 100%;
   min-height: 320px;
   border: none;

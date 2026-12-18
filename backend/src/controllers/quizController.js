@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { getQuizConfig, updateQuizConfig } from '../services/quizService.js';
 import { scoreAnswers } from '../services/scoringService.js';
+import { normalizePhoneE164, normalizeInstagram, normalizeSource } from '../services/leadService.js';
+import { syncBrevoContact } from '../services/brevoService.js';
 import {
   saveSubmission,
   listSubmissions,
@@ -9,16 +11,19 @@ import {
 } from '../services/submissionService.js';
 
 const submissionSchema = z.object({
-  name: z.string().min(1, 'name is required'),
+  name: z.string().min(1, 'first name is required'),
   email: z.string().email('valid email is required'),
-  instagram: z.string().optional().default(''),
-  phone: z.string().optional().default(''),
+  instagram: z.string().min(1, 'instagram handle is required'),
+  phone: z.string().min(1, 'phone is required'),
+  smsConsent: z.boolean().optional().default(false),
+  source: z.string().optional().default(''),
   qualifiers: z.record(z.string(), z.string()).optional().default({}),
   openAnswer: z.string().optional().default(''),
   answers: z.record(z.string(), z.number().int()),
 });
 
 const configSchema = z.object({
+  slug: z.string().optional(),
   title: z.string().min(1),
   brandName: z.string().optional(),
   subBrand: z.string().optional(),
@@ -28,9 +33,11 @@ const configSchema = z.object({
   ctaLabel: z.string().min(1),
   freeNote: z.string().optional(),
   submitLabel: z.string().optional().default('Show my results'),
-  scoringLabel: z.string().optional().default('Scoring your results...'),
-  bookingUrl: z.string().optional().default(''),
-  bookingEmbedUrl: z.string().optional().default(''),
+  scoringLabel: z.string().optional().default('Finding your leak...'),
+  dmUrl: z.string().optional().default(''),
+  applyUrl: z.string().optional().default(''),
+  allDiagnosis: z.string().optional().default(''),
+  allFixFirst: z.string().optional().default(''),
   qualifiers: z
     .array(z.object({ id: z.string().min(1), label: z.string().min(1), options: z.array(z.string()).min(1) }))
     .optional()
@@ -53,13 +60,13 @@ const configSchema = z.object({
         fixHeadline: z.string().optional().default(''),
         fixSubhead: z.string().optional().default(''),
         videoUrl: z.string().optional().default(''),
+        videoPlaceholder: z.string().optional().default(''),
       }),
     )
     .length(3),
   statements: z
     .array(z.object({ id: z.string().min(1), pillarId: z.string().min(1), text: z.string().min(1) }))
     .min(3),
-  fixSteps: z.array(z.string()).optional().default([]),
 });
 
 export class QuizController {
@@ -74,34 +81,73 @@ export class QuizController {
     if (!parsed.success) {
       return { error: `1. ${parsed.error.issues[0].message}`, status: 422 };
     }
-    // 2. Load the active config
+    const input = parsed.data;
+
+    // 2. Normalize contact fields (phone -> E.164, instagram -> bare lowercase)
+    const phone = normalizePhoneE164(input.phone);
+    if (!phone) {
+      return { error: '2. Phone must be a valid US number', status: 422 };
+    }
+    const instagram = normalizeInstagram(input.instagram);
+    if (!instagram) {
+      return { error: '2. Instagram handle is required', status: 422 };
+    }
+    const { source, sourceRaw } = normalizeSource(input.source);
+    const smsConsent = Boolean(input.smsConsent);
+
+    // 3. Load the active config
     const configResult = await getQuizConfig();
     const config = configResult.data;
-    // 3. Validate qualifier answers against the configured dropdowns
+
+    // 4. Qualifiers are required and must be one of the configured options
     for (const qualifier of config.qualifiers || []) {
-      const value = parsed.data.qualifiers[qualifier.id];
-      if (value && !qualifier.options.includes(value)) {
+      const value = input.qualifiers[qualifier.id];
+      if (!value) {
+        return { error: `2. Qualifier ${qualifier.id} is required`, status: 422 };
+      }
+      if (!qualifier.options.includes(value)) {
         return { error: `2. Invalid option for qualifier ${qualifier.id}`, status: 422 };
       }
     }
-    // 4. Score server-side (single source of truth, %-of-max bottleneck)
-    const scored = scoreAnswers(config, parsed.data.answers);
+
+    // 5. Score server-side (single source of truth; "all" rule checked first)
+    const scored = scoreAnswers(config, input.answers);
     if (scored.error) return scored;
-    // 5. Store the lead + qualifiers + open answer + result
+
+    // 6. Sync the Brevo contact (server-side only; failure never blocks)
+    const lead = {
+      name: input.name.trim(),
+      email: input.email,
+      instagram,
+      phone,
+      smsConsent,
+      source,
+      qualifiers: input.qualifiers,
+      bottleneckPillarId: scored.data.bottleneckPillarId,
+    };
+    const brevo = await syncBrevoContact(lead);
+
+    // 7. Store the submission with consent, source and sync state
     const saved = await saveSubmission({
       quizSlug: config.slug,
-      name: parsed.data.name,
-      email: parsed.data.email,
-      instagram: parsed.data.instagram,
-      phone: parsed.data.phone,
-      qualifiers: parsed.data.qualifiers,
-      openAnswer: parsed.data.openAnswer,
+      name: lead.name,
+      email: lead.email,
+      instagram,
+      phone,
+      smsConsent,
+      smsConsentAt: smsConsent ? new Date() : undefined,
+      source,
+      sourceRaw,
+      brevoSynced: brevo.data.synced,
+      qualifiers: input.qualifiers,
+      openAnswer: input.openAnswer,
       openQuestionId: config.openQuestion?.id || '',
-      answers: parsed.data.answers,
+      answers: input.answers,
       scores: scored.data.scores,
       bottleneckPillarId: scored.data.bottleneckPillarId,
     });
-    // 6. Return the result for the results screen
+
+    // 8. Return the result for the results screen
     return {
       data: { ...scored.data, stored: saved.data?.stored ?? false, submissionId: saved.data?.id },
       status: 201,

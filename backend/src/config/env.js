@@ -11,7 +11,9 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   mongodbUri: process.env.MONGODB_URI || '',
   adminToken: process.env.ADMIN_TOKEN || '',
-  bookingUrl: process.env.BOOKING_URL || '',
+  // Brevo (server-side only — never exposed to the frontend)
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  brevoStuckListId: process.env.BREVO_STUCK_LIST_ID || '',
   coachEmails: (process.env.COACH_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())

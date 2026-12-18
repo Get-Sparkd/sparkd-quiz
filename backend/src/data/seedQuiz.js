@@ -1,109 +1,114 @@
-// TEMPLATE seed quiz — Diana: replace pillars, statements, qualifiers and
-// result/fix copy with your real quiz in the coach panel (or edit this file
-// and re-seed). Structure: ONE scrolling scorecard, 12 statements grouped
-// in 3 pillars with UNEVEN counts (6 / 2 / 4), 3-point scale (0/1/2).
-// Bottleneck = lowest PERCENTAGE of pillar max (max = statements x 2).
+// The STUCK Audit — V2 seed quiz (Diana's build prompt, 2026-12-17).
+// Questions and result copy are DRAFTS until Diana approves the voice —
+// she edits everything later in the coach panel (or here + re-seed).
+// Structure: ONE scrolling scorecard. Order on the page: 12 statements
+// (3 pillars x 4, max 8 per pillar), then 2 qualifiers, then the open
+// question, then contact fields at the BOTTOM. Scale 0/1/2.
+// Leak = lowest PERCENTAGE of pillar max. Checked FIRST: if every pillar
+// scores <= 3/8, the result is "all" (see scoringService).
 export const seedQuiz = {
-  slug: 'bottleneck-finder',
-  title: 'The Bottleneck Finder',
+  slug: 'stuck-audit',
+  title: 'The STUCK Audit',
   brandName: "SPARK'D",
-  subBrand: 'QUIZ',
-  hook: 'Find the one thing holding your progress back in under 3 minutes.',
-  subhead: 'Answer honestly — there are no right answers, only the one bottleneck worth fixing first.',
+  subBrand: 'STUCK AUDIT',
+  hook: "Find the leak that's keeping you stuck — in under 90 seconds.",
+  subhead: "You're putting in the work. Something's leaking. Let's find it.",
   steps: [
-    'Rate 12 statements about your routine',
-    'See your scores across 3 pillars',
-    'Get your #1 bottleneck and what to fix first',
+    'Answer 12 quick questions about your routine',
+    'See your scores across Effort, Food and Standard',
+    'Get your #1 leak and how to fix it',
   ],
-  ctaLabel: 'Find my bottleneck',
-  freeNote: 'Free · Takes under 3 minutes',
+  ctaLabel: 'Find my leak',
+  freeNote: 'Free · Takes under 90 seconds',
   submitLabel: 'Show my results',
-  scoringLabel: 'Scoring your results...',
-  bookingUrl: '',
-  bookingEmbedUrl: '',
-  // Lead-capture qualifier dropdowns shown in "About you" at the TOP of the
-  // scorecard, before the statements. Diana: change labels/options freely.
+  scoringLabel: 'Finding your leak...',
+  // Next step is a DM or the application — no booking, no pricing, ever.
+  dmUrl: 'https://ig.me/m/getsparkd',
+  applyUrl: 'https://form.typeform.com/to/sD378w1d?source=quiz',
+  // Result copy for the "all" result (Diana writes/edits this).
+  allDiagnosis:
+    "You're doing everything on your own and it's all leaking at once — food, training and standards are all pulling against you at the same time. This is exactly what 1:1 coaching fixes.",
+  allFixFirst: 'Apply to work with me — this is exactly what 1:1 coaching fixes.',
+  // Qualifiers: shown AFTER the statements, before contact. Required, NOT scored.
   qualifiers: [
     {
-      id: 'fitnessLevel',
-      label: 'Where are you starting from?',
-      options: ['Just getting started', 'Back after a break', 'Training consistently', 'Advanced / athlete'],
+      id: 'ageRange',
+      label: 'How old are you?',
+      options: ['Under 30', '30–39', '40–49', '50+'],
     },
     {
-      id: 'primaryGoal',
-      label: 'What is your main goal right now?',
-      options: ['Lose fat', 'Build strength / muscle', 'Feel better day to day', 'Stay consistent for good'],
+      id: 'coachingInterest',
+      label: 'If you had the right plan and the right coach, would you be open to 1:1 coaching?',
+      options: ['Yes', 'Maybe', 'No, I just want free tips'],
     },
   ],
-  // Open-ended question at the BOTTOM of the scorecard, after the statements.
+  // Open question: after the qualifiers, before contact. Optional.
   openQuestion: {
     id: 'fixOneThing',
-    label: 'If you could change one thing about your routine in the next 30 days, what would it be?',
+    label: 'If you could change one thing about your body or routine in the next 30 days, what would it be?',
     placeholder: 'Tell us in your own words...',
   },
   scale: [
-    { value: 0, label: 'Not true yet', tone: 'low' },
-    { value: 1, label: 'Sometimes', tone: 'mid' },
-    { value: 2, label: 'Nailed it', tone: 'high' },
+    { value: 0, label: 'Not yet', tone: 'low' },
+    { value: 1, label: 'Some days', tone: 'mid' },
+    { value: 2, label: 'Most days', tone: 'high' },
   ],
   pillars: [
     {
-      id: 'fuel',
-      name: 'Fuel',
-      tagline: 'How you eat and hydrate day to day',
+      id: 'food',
+      name: 'FOOD',
+      tagline: 'What you eat, how much, and your weekends',
       accent: '#A07C2C',
       diagnosis:
-        'When eating is reactive instead of planned, energy, cravings and consistency all wobble through the day. No training plan can out-work an unplanned kitchen, which is why this is worth fixing before anything else.',
+        'You\'re putting in the work, but your food isn\'t matching it. "Eating healthy" without knowing your protein and calories — and weekends that undo the week — keeps you stuck.',
       fixFirst:
-        'Start with one anchor meal: build your first meal of the day around protein, and plan it the night before so the rest of the day stops being guesswork.',
-      fixHeadline: 'Fix your Fuel first — one planned meal changes the whole day.',
-      fixSubhead: 'Watch the short walkthrough, then book a strategy call and we will map your first two weeks of anchor meals together.',
+        'Start with protein: hit a palm-sized portion at every meal for 7 days. Keep your rice and tortillas — just measure them.',
+      fixHeadline: 'Fix your FOOD leak first.',
+      fixSubhead: 'Watch your FOOD training below, then DM me and we will put your first fix in place together.',
       videoUrl: '',
+      videoPlaceholder: 'Your FOOD training drops soon — check your email.',
     },
     {
-      id: 'move',
-      name: 'Move',
-      tagline: 'How consistently you train and move',
+      id: 'effort',
+      name: 'EFFORT',
+      tagline: "How you train and whether it's progressing",
       accent: '#85651F',
       diagnosis:
-        'The plan is rarely the problem — the repeatable rhythm is. When sessions only happen on motivated days, progress stalls no matter how good the workouts look on paper.',
+        "You're showing up, but your training isn't progressing. Same workouts, no plan, no tracking = your body has no reason to change.",
       fixFirst:
-        'Shrink the target: schedule three short, non-negotiable sessions this week and put them on your calendar like appointments. Consistency beats intensity right now.',
-      fixHeadline: 'Fix your Move first — smaller sessions, never missed.',
-      fixSubhead: 'Watch the short walkthrough, then book a strategy call and we will build a weekly rhythm that survives your real schedule.',
+        'Follow a written plan and write down every weight you lift this week. Next week, beat one number.',
+      fixHeadline: 'Fix your EFFORT leak first.',
+      fixSubhead: 'Watch your EFFORT training below, then DM me and we will put your first fix in place together.',
       videoUrl: '',
+      videoPlaceholder: 'Your EFFORT training drops soon — check your email.',
     },
     {
-      id: 'recover',
-      name: 'Recover',
-      tagline: 'Sleep, stress and the habits that hold it together',
+      id: 'standard',
+      name: 'STANDARD',
+      tagline: 'Sleep, consistency, and putting yourself first',
       accent: '#6E1423',
       diagnosis:
-        'Poor sleep and unmanaged stress quietly tax every other habit you are trying to build. Fix recovery first and Fuel and Move usually rise with it, without adding anything new to your plate.',
+        'You know what to do — life keeps winning. Short sleep, Monday restarts and putting yourself last make every other habit fall apart.',
       fixFirst:
-        'Pick a shutdown time and protect it for seven nights: screens down, lights low, same wake time. Recovery is where the work you already do actually turns into results.',
-      fixHeadline: 'Fix your Recover first — protect the shutdown, wake up ready.',
-      fixSubhead: 'Watch the short walkthrough, then book a strategy call and we will design a wind-down routine you can actually keep.',
+        'Set one non-negotiable: 3 workouts on your calendar this week, like meetings. No Monday restarts.',
+      fixHeadline: 'Fix your STANDARD leak first.',
+      fixSubhead: 'Watch your STANDARD training below, then DM me and we will put your first fix in place together.',
       videoUrl: '',
+      videoPlaceholder: 'Your STANDARD training drops soon — check your email.',
     },
   ],
   statements: [
-    { id: 's1', pillarId: 'fuel', text: 'I plan most of my meals before the day starts.' },
-    { id: 's2', pillarId: 'fuel', text: 'I eat protein at most meals without having to think about it.' },
-    { id: 's3', pillarId: 'fuel', text: 'I rarely skip meals and then overeat later.' },
-    { id: 's4', pillarId: 'fuel', text: 'I drink enough water that I seldom feel drained by mid-afternoon.' },
-    { id: 's5', pillarId: 'fuel', text: 'I keep food at home that makes the healthy choice the easy choice.' },
-    { id: 's6', pillarId: 'fuel', text: 'I know roughly how much I eat in a day, without guessing.' },
-    { id: 's7', pillarId: 'move', text: 'I follow a set weekly schedule for my workouts or movement.' },
-    { id: 's8', pillarId: 'move', text: 'When a session gets missed, I get back on track within a day or two.' },
-    { id: 's9', pillarId: 'recover', text: 'I get seven or more hours of sleep most nights.' },
-    { id: 's10', pillarId: 'recover', text: 'I have a wind-down routine that helps me fall asleep.' },
-    { id: 's11', pillarId: 'recover', text: 'I manage stress without it derailing my eating or training.' },
-    { id: 's12', pillarId: 'recover', text: 'I wake up feeling rested most mornings.' },
-  ],
-  fixSteps: [
-    'We look at your scorecard together and confirm the bottleneck.',
-    'We build your first fix for your {bottleneck} pillar, sized to your real week.',
-    'You leave with the plan, the start date, and exactly what happens next.',
+    { id: 'f1', pillarId: 'food', text: 'I know roughly how much protein I eat in a day.' },
+    { id: 'f2', pillarId: 'food', text: 'I know roughly how many calories I eat — not just "I eat healthy."' },
+    { id: 'f3', pillarId: 'food', text: 'My weekends look about the same as my weekdays.' },
+    { id: 'f4', pillarId: 'food', text: 'I keep my cultural foods (rice, tortillas, etc.) in my plan and still see results.' },
+    { id: 'e1', pillarId: 'effort', text: 'I follow a written training plan every time I work out.' },
+    { id: 'e2', pillarId: 'effort', text: 'I track my weights and try to beat them over time.' },
+    { id: 'e3', pillarId: 'effort', text: 'My workouts get harder over time instead of staying the same.' },
+    { id: 'e4', pillarId: 'effort', text: 'I lift weights to change my body — not just cardio and classes.' },
+    { id: 's1', pillarId: 'standard', text: 'I sleep 7+ hours most nights.' },
+    { id: 's2', pillarId: 'standard', text: 'I keep going when life gets busy — holidays, travel, work weeks.' },
+    { id: 's3', pillarId: 'standard', text: "I don't wait until Monday to start over." },
+    { id: 's4', pillarId: 'standard', text: 'I make my workouts a priority, not something I fit in after everyone else.' },
   ],
 };

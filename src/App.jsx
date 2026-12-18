@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { seedQuiz } from './config/quizConfig.js';
 import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig } from './lib/api.js';
@@ -14,6 +14,8 @@ import {
 } from './lib/motion.js';
 
 const TONE_CLASS = { low: 'tone-low', mid: 'tone-mid', high: 'tone-high' };
+export const SMS_CONSENT_TEXT =
+  'I agree to receive texts from Get Sparkd. Msg & data rates may apply. Reply STOP to opt out.';
 
 // Page-level transition props, AnimatedOutlet-style (Sazon): fade + slight
 // y, gentle spring, scroll handled by App on screen change. Reduced-motion
@@ -41,6 +43,10 @@ function useVariants() {
   };
 }
 
+function firstNameOf(name) {
+  return String(name || '').trim().split(/\s+/)[0] || '';
+}
+
 function Landing({ config, onStart }) {
   const page = usePageProps();
   const v = useVariants();
@@ -48,14 +54,15 @@ function Landing({ config, onStart }) {
     <motion.main className="landing" {...page}>
       <motion.div variants={v.container} initial="hidden" animate="show">
         <motion.div variants={v.item}>
-          <BrandLockup subBrand={config.subBrand || 'QUIZ'} />
+          <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} />
         </motion.div>
         <motion.div className="pill-row" aria-label="Pillars" variants={v.item}>
           {config.pillars.map((p) => (
             <span key={p.id} className="pill">{p.name}</span>
           ))}
         </motion.div>
-        <motion.h1 className="display" variants={v.item}>{config.hook}</motion.h1>
+        <motion.h1 className="display" variants={v.item}>{config.title}</motion.h1>
+        <motion.p className="subhead" variants={v.item}>{config.hook}</motion.p>
         {config.subhead ? <motion.p className="subhead" variants={v.item}>{config.subhead}</motion.p> : null}
         <motion.section className="steps" aria-label="How it works" variants={v.item}>
           <h2>How it works</h2>
@@ -81,28 +88,72 @@ function Landing({ config, onStart }) {
   );
 }
 
-function Scorecard({ config, onResult }) {
-  const page = usePageProps();
+function Scorecard({ config, sourceRaw, onResult }) {
   const v = useVariants();
-  const [lead, setLead] = useState({ name: '', instagram: '', email: '' });
-  const [qualifiers, setQualifiers] = useState({});
+  const mp = v.mp;
   const [answers, setAnswers] = useState({});
+  const [qualifiers, setQualifiers] = useState({});
   const [openAnswer, setOpenAnswer] = useState('');
+  const [lead, setLead] = useState({ name: '', email: '', phone: '', instagram: '' });
+  const [smsConsent, setSmsConsent] = useState(false);
   const [error, setError] = useState('');
   const [scoring, setScoring] = useState(false);
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const advanceTimer = useRef(null);
 
-  const answered = Object.keys(answers).length;
+  // Paged flow (Jake's direction, supersedes the V2 single-page scorecard):
+  // one question per screen — 12 statements, qualifier 1, qualifier 2,
+  // open question, then ONE contact screen at the very end.
+  const qualifierList = config.qualifiers || [];
+  const steps = [
+    ...config.statements.map((s) => ({ kind: 'statement', statement: s })),
+    ...qualifierList.map((q) => ({ kind: 'qualifier', qualifier: q })),
+    { kind: 'open' },
+    { kind: 'contact' },
+  ];
+  const totalSteps = steps.length;
+  const current = steps[step];
   const total = config.statements.length;
+
+  useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
+  useEffect(() => { window.scrollTo(0, 0); }, [step]);
+
+  function goTo(next) {
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+    setError('');
+  }
+  // Bliss-style: pick an answer, brief spring moment, then move on.
+  // Editing via Back: tapping a (new) answer advances ONE step forward —
+  // later answers are preserved, so you can tap through or Back again.
+  function pickAndAdvance(apply) {
+    apply();
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    advanceTimer.current = setTimeout(() => { if (step < totalSteps - 1) goTo(step + 1); }, 420);
+  }
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (answered < total) { setError(`Please answer all ${total} statements (${answered} of ${total} answered).`); return; }
-    if (!lead.name.trim() || !lead.email.trim()) { setError('Please add your name and the email where we should send your results.'); return; }
+    if (Object.keys(answers).length < total) { setError('A few questions are still unanswered — use Back to find them.'); return; }
+    for (const q of qualifierList) {
+      if (!qualifiers[q.id]) { setError('Please answer both questions before your contact details.'); return; }
+    }
+    if (!lead.name.trim() || !lead.email.trim() || !lead.phone.trim() || !lead.instagram.trim()) {
+      setError('Please add your first name, email, phone and Instagram so we can send your results.');
+      return;
+    }
     setError('');
     setScoring(true);
     try {
-      const data = await submitQuiz({ ...lead, qualifiers, openAnswer, answers });
-      // Brief interstitial before results, mirroring the reference flow.
+      const data = await submitQuiz({
+        ...lead,
+        smsConsent,
+        source: sourceRaw,
+        qualifiers,
+        openAnswer,
+        answers,
+      });
       setTimeout(() => onResult(data, lead.name), 900);
     } catch (err) {
       setScoring(false);
@@ -112,118 +163,176 @@ function Scorecard({ config, onResult }) {
 
   if (scoring) {
     return (
-      <motion.main className="scoring" aria-live="polite" {...page}>
+      <motion.main className="scoring" aria-live="polite" {...pageTransitionProps(mp)}>
         <div className="spinner" aria-hidden="true" />
-        <p>{config.scoringLabel || 'Scoring your results...'}</p>
+        <p>{config.scoringLabel || 'Finding your leak...'}</p>
       </motion.main>
     );
   }
 
-  return (
-    <motion.main className="scorecard" {...page}>
-      <div className="progress-sticky">
-        <div className="progress-track">
-          <motion.div
-            className="progress-fill"
-            initial={false}
-            animate={{ width: `${(answered / total) * 100}%` }}
-            transition={v.mp.spring(spring.smooth)}
-          />
+  const slide = {
+    initial: mp.initial({ opacity: 0, x: 44 * direction, y: 0 }),
+    animate: { opacity: 1, x: 0, y: 0 },
+    exit: mp.animate({ opacity: 0, x: -44 * direction, y: 0 }),
+    transition: mp.spring({ ...spring.smooth, duration: 0.28 }),
+  };
+
+  let body = null;
+  if (current.kind === 'statement') {
+    const { statement } = current;
+    const pillar = config.pillars.find((p) => p.id === statement.pillarId);
+    const partIndex = config.pillars.findIndex((p) => p.id === statement.pillarId);
+    body = (
+      <div className="qscreen">
+        <p className="eyebrow q-eyebrow">Part {partIndex + 1} · {pillar?.name}</p>
+        <h1 className={`display q-text ${statement.text.length > 90 ? 'q-text--long' : ''}`}>{statement.text}</h1>
+        <div className="scale-stack">
+          {config.scale.map((option) => {
+            const selected = answers[statement.id] === option.value;
+            return (
+              <motion.button
+                type="button"
+                key={option.value}
+                className={`scale-pill scale-pill--large ${TONE_CLASS[option.tone] || ''} ${selected ? 'selected' : ''}`}
+                aria-pressed={selected}
+                whileTap={v.tapButton}
+                animate={{ scale: selected ? 1.03 : 1 }}
+                transition={mp.spring(spring.micro)}
+                onClick={() => pickAndAdvance(() => setAnswers((a) => ({ ...a, [statement.id]: option.value })))}
+              >{option.label}</motion.button>
+            );
+          })}
         </div>
-        <p className="progress-text">{answered} of {total} answered</p>
       </div>
-      <BrandLockup subBrand={config.subBrand || 'QUIZ'} size="compact" />
-      <form onSubmit={onSubmit}>
-        <motion.section
-          className="card"
-          aria-label="About you"
-          variants={v.item}
-          initial="hidden"
-          animate="show"
-        >
-          <p className="eyebrow" style={{ color: 'var(--sazon-gold)', margin: '0 0 6px' }}>Before you start</p>
-          <h2 className="display">About you</h2>
-          <label>Name
-            <input value={lead.name} onChange={(e) => setLead({ ...lead, name: e.target.value })} required />
+    );
+  } else if (current.kind === 'qualifier') {
+    const q = current.qualifier;
+    body = (
+      <div className="qscreen">
+        <p className="eyebrow q-eyebrow">Quick question</p>
+        <h1 className="display q-text">{q.label}</h1>
+        <div className="scale-stack">
+          {q.options.map((option) => {
+            const selected = qualifiers[q.id] === option;
+            return (
+              <motion.button
+                type="button"
+                key={option}
+                className={`scale-pill scale-pill--large ${selected ? 'selected selected-neutral' : ''}`}
+                aria-pressed={selected}
+                whileTap={v.tapButton}
+                animate={{ scale: selected ? 1.03 : 1 }}
+                transition={mp.spring(spring.micro)}
+                onClick={() => pickAndAdvance(() => setQualifiers((prev) => ({ ...prev, [q.id]: option })))}
+              >{option}</motion.button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  } else if (current.kind === 'open') {
+    body = (
+      <div className="qscreen">
+        <p className="eyebrow q-eyebrow">One more thing</p>
+        <h1 className="display q-text q-text--open">{config.openQuestion?.label}</h1>
+        <textarea
+          className="q-open"
+          rows={4}
+          placeholder={config.openQuestion?.placeholder || ''}
+          value={openAnswer}
+          onChange={(e) => setOpenAnswer(e.target.value)}
+        />
+        <motion.button type="button" className="cta leopard-cta" whileTap={v.tapButton} onClick={() => goTo(step + 1)}>
+          Continue
+        </motion.button>
+        <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={() => goTo(step + 1)}>
+          Skip
+        </motion.button>
+      </div>
+    );
+  } else if (current.kind === 'contact') {
+    body = (
+      <form className="qscreen qscreen--contact" onSubmit={onSubmit}>
+        <p className="eyebrow q-eyebrow">Last step</p>
+        <h1 className="display q-text q-text--open">Where should I send your results?</h1>
+        <div className="contact-fields">
+          <label>First name
+            <input autoComplete="given-name" value={lead.name} onChange={(e) => setLead({ ...lead, name: e.target.value })} required />
+          </label>
+          <label>Email
+            <input type="email" inputMode="email" autoComplete="email" value={lead.email} onChange={(e) => setLead({ ...lead, email: e.target.value })} required />
+          </label>
+          <label>Phone
+            <input type="tel" inputMode="tel" autoComplete="tel" placeholder="(512) 555-0123" value={lead.phone} onChange={(e) => setLead({ ...lead, phone: e.target.value })} required />
           </label>
           <label>Instagram handle
-            <input value={lead.instagram} placeholder="@yourhandle" onChange={(e) => setLead({ ...lead, instagram: e.target.value })} />
+            <input type="text" autoComplete="off" autoCapitalize="none" value={lead.instagram} placeholder="@yourhandle" onChange={(e) => setLead({ ...lead, instagram: e.target.value })} required />
           </label>
-          {(config.qualifiers || []).map((q) => (
-            <label key={q.id}>{q.label}
-              <select value={qualifiers[q.id] || ''} onChange={(e) => setQualifiers({ ...qualifiers, [q.id]: e.target.value })}>
-                <option value="">Select...</option>
-                {q.options.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
-            </label>
-          ))}
-        </motion.section>
-
-        {config.pillars.map((pillar, partIndex) => (
-          <motion.section
-            key={pillar.id}
-            className="card"
-            aria-label={pillar.name}
-            variants={v.container}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true, margin: '-40px' }}
-          >
-            <motion.div variants={v.item}>
-              <p className="part-label">Part {partIndex + 1}</p>
-              <h2 className="display">{pillar.name}</h2>
-              <p className="tagline">{pillar.tagline}</p>
-            </motion.div>
-            {config.statements.filter((s) => s.pillarId === pillar.id).map((statement) => (
-              <motion.fieldset key={statement.id} className="statement" variants={v.item}>
-                <legend>{statement.text}</legend>
-                <div className="scale-row">
-                  {config.scale.map((option) => {
-                    const selected = answers[statement.id] === option.value;
-                    return (
-                      <motion.button
-                        type="button"
-                        key={option.value}
-                        className={`scale-pill ${TONE_CLASS[option.tone] || ''} ${selected ? 'selected' : ''}`}
-                        aria-pressed={selected}
-                        whileTap={v.tapButton}
-                        animate={{ scale: selected ? 1.04 : 1 }}
-                        transition={v.mp.spring(spring.micro)}
-                        onClick={() => setAnswers({ ...answers, [statement.id]: option.value })}
-                      >{option.label}</motion.button>
-                    );
-                  })}
-                </div>
-              </motion.fieldset>
-            ))}
-          </motion.section>
-        ))}
-
-        <motion.section
-          className="card"
-          aria-label="One more thing"
-          variants={v.item}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: '-40px' }}
-        >
-          {config.openQuestion ? (
-            <label className="open-label">{config.openQuestion.label}
-              <textarea rows={4} placeholder={config.openQuestion.placeholder || ''} value={openAnswer} onChange={(e) => setOpenAnswer(e.target.value)} />
-            </label>
-          ) : null}
-          <label>Where should we send your results?
-            <input type="email" value={lead.email} onChange={(e) => setLead({ ...lead, email: e.target.value })} required />
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={smsConsent}
+              onChange={(e) => setSmsConsent(e.target.checked)}
+            />
+            <span>{SMS_CONSENT_TEXT}</span>
           </label>
-        </motion.section>
-
+        </div>
         {error ? <p className="error" role="alert">{error}</p> : null}
         <motion.button type="submit" className="cta leopard-cta" whileTap={v.tapButton}>
           {config.submitLabel || 'Show my results'}
         </motion.button>
       </form>
+    );
+  }
+
+  return (
+    <motion.main className="scorecard scorecard--paged" {...pageTransitionProps(mp)}>
+      <div className="progress-sticky">
+        <div className="progress-track">
+          <motion.div
+            className="progress-fill"
+            initial={false}
+            animate={{ width: `${(step / (totalSteps - 1)) * 100}%` }}
+            transition={mp.spring(spring.smooth)}
+          />
+        </div>
+        <p className="progress-text progress-text--paged">
+          {current.kind === 'statement'
+            ? `Question ${steps.slice(0, step + 1).filter((s) => s.kind === 'statement').length} of ${total}`
+            : current.kind === 'qualifier'
+              ? 'Quick question'
+              : current.kind === 'open'
+                ? 'One more thing'
+                : 'Last step'}
+        </p>
+      </div>
+      <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
+        <motion.div key={step} className="qwrap" {...slide}>
+          {body}
+        </motion.div>
+      </AnimatePresence>
+      {step > 0 ? (
+        <motion.button
+          type="button"
+          className="ghost back-btn"
+          whileTap={v.tapSubtle}
+          onClick={() => { if (advanceTimer.current) clearTimeout(advanceTimer.current); goTo(step - 1); }}
+        >
+          ← Back
+        </motion.button>
+      ) : null}
     </motion.main>
   );
+}
+
+function pageTransitionProps(mp) {
+  return {
+    initial: mp.initial(pageTransition.initial),
+    animate: pageTransition.animate,
+    exit: mp.animate(pageTransition.exit),
+    transition: mp.spring(pageTransition.transition),
+  };
 }
 
 function scoreTone(percent) {
@@ -232,18 +341,85 @@ function scoreTone(percent) {
   return 'tone-high';
 }
 
+function ScoresCard({ v, result, leakId }) {
+  return (
+    <motion.section className="card" aria-label="Your scores" variants={v.item}>
+      <h2 className="display">Your scores</h2>
+      {result.scores.map((score, i) => (
+        <div key={score.pillarId} className="score-row">
+          <div className="score-head">
+            <span>
+              {score.name}
+              {score.pillarId === leakId
+                ? <em className="bottleneck-tag leopard-cta">#1 leak</em>
+                : null}
+            </span>
+            <span className="score-value">{score.raw}/{score.max}</span>
+          </div>
+          <div className="bar-track">
+            <motion.div
+              className={`bar-fill ${scoreTone(score.percent)}`}
+              initial={{ width: 0 }}
+              animate={{ width: `${score.percent}%` }}
+              transition={v.mp.spring({ ...spring.smooth, delay: 0.3 + i * 0.04 })}
+            />
+          </div>
+        </div>
+      ))}
+    </motion.section>
+  );
+}
+
 export function Results({ config, result, name, onFix, onRetake }) {
   const page = usePageProps();
   const v = useVariants();
+  const first = firstNameOf(name);
+  const isAll = result.bottleneckPillarId === 'all';
   const bottleneck = config.pillars.find((p) => p.id === result.bottleneckPillarId);
+  const dmUrl = config.dmUrl || 'https://ig.me/m/getsparkd';
+  const applyUrl = config.applyUrl || 'https://form.typeform.com/to/sD378w1d?source=quiz';
+
+  if (isAll) {
+    return (
+      <motion.main className="results" {...page}>
+        <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
+        <motion.div variants={v.container} initial="hidden" animate="show">
+          <motion.div variants={v.item}>
+            <span className="pill">Your results</span>
+            <h1 className="display">{first ? `${first}, it's not one leak — it's all of it.` : "It's not one leak — it's all of it."}</h1>
+          </motion.div>
+          <motion.section
+            className="card bottleneck-card"
+            initial={v.mp.initial(scaleIn().hidden)}
+            animate={scaleIn().show}
+            transition={v.mp.spring({ ...spring.bouncy, delay: 0.15 })}
+          >
+            <p className="part-label">Your #1 leak</p>
+            <p>{config.allDiagnosis}</p>
+          </motion.section>
+          <ScoresCard v={v} result={result} leakId={null} />
+          <motion.section className="card next-card" variants={v.item}>
+            <motion.a className="cta leopard-cta" href={applyUrl} whileTap={v.tapButton}>
+              Apply to work with me
+            </motion.a>
+            <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={onRetake}>
+              Retake the quiz
+            </motion.button>
+          </motion.section>
+        </motion.div>
+      </motion.main>
+    );
+  }
+
   return (
     <motion.main className="results" {...page}>
-      <BrandLockup subBrand={config.subBrand || 'QUIZ'} size="compact" />
+      <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
       <motion.div variants={v.container} initial="hidden" animate="show">
         <motion.div variants={v.item}>
           <span className="pill">Your results</span>
-          <h1 className="display">Your #1 bottleneck is {bottleneck?.name}</h1>
-          {name ? <p className="personal">{name}, here is what your scorecard says — and the one thing to fix first.</p> : null}
+          <h1 className="display">
+            {first ? `${first}, your biggest leak is ${bottleneck?.name}` : `Your biggest leak is ${bottleneck?.name}`}
+          </h1>
         </motion.div>
         <motion.section
           className="card bottleneck-card"
@@ -251,41 +427,20 @@ export function Results({ config, result, name, onFix, onRetake }) {
           animate={scaleIn().show}
           transition={v.mp.spring({ ...spring.bouncy, delay: 0.15 })}
         >
-          <p className="part-label">Your #1 Bottleneck</p>
+          <p className="part-label">Your #1 leak</p>
           <h2 className="display">{bottleneck?.name}</h2>
           <p>{bottleneck?.diagnosis}</p>
           <p><strong>Fix first:</strong> {bottleneck?.fixFirst}</p>
         </motion.section>
-        <motion.section className="card" aria-label="Your scores" variants={v.item}>
-          <h2 className="display">Your scores</h2>
-          {result.scores.map((score, i) => (
-            <div key={score.pillarId} className="score-row">
-              <div className="score-head">
-                <span>
-                  {score.name}
-                  {score.pillarId === result.bottleneckPillarId
-                    ? <em className="bottleneck-tag leopard-cta">#1 bottleneck</em>
-                    : null}
-                </span>
-                <span className="score-value">{score.raw}/{score.max}</span>
-              </div>
-              <div className="bar-track">
-                <motion.div
-                  className={`bar-fill ${scoreTone(score.percent)}`}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${score.percent}%` }}
-                  transition={v.mp.spring({ ...spring.smooth, delay: 0.3 + i * 0.04 })}
-                />
-              </div>
-            </div>
-          ))}
-        </motion.section>
+        <ScoresCard v={v} result={result} leakId={result.bottleneckPillarId} />
         <motion.section className="card next-card" variants={v.item}>
-          <h2 className="display">What&rsquo;s next?</h2>
-          <p>Your {bottleneck?.name} score is the ceiling on everything else. Fix that first — the rest gets easier.</p>
           <motion.button type="button" className="cta leopard-cta" whileTap={v.tapButton} onClick={onFix}>
-            Show me how to fix it
+            Watch your fix
           </motion.button>
+          <motion.a className="cta cta-outline" href={dmUrl} whileTap={v.tapButton}>
+            DM me &ldquo;{bottleneck?.name} LEAK&rdquo;
+          </motion.a>
+          <p className="personal">I&rsquo;ll reply personally. Your results are also in your inbox.</p>
           <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={onRetake}>
             Retake the quiz
           </motion.button>
@@ -298,53 +453,62 @@ export function Results({ config, result, name, onFix, onRetake }) {
 export function FixPage({ config, bottleneckId }) {
   const page = usePageProps();
   const v = useVariants();
+  const dmUrl = config.dmUrl || 'https://ig.me/m/getsparkd';
+  const applyUrl = config.applyUrl || 'https://form.typeform.com/to/sD378w1d?source=quiz';
+
+  if (bottleneckId === 'all') {
+    return (
+      <motion.main className="fix" {...page}>
+        <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
+        <motion.div variants={v.container} initial="hidden" animate="show">
+          <motion.div variants={v.item}>
+            <span className="pill">Your #1 leak: All of it</span>
+            <h1 className="display">It&rsquo;s not one leak — it&rsquo;s all of it.</h1>
+            <p className="subhead">{config.allDiagnosis}</p>
+          </motion.div>
+          <motion.div variants={v.item}>
+            <motion.a className="cta leopard-cta" href={applyUrl} whileTap={v.tapButton}>
+              Apply to work with me
+            </motion.a>
+          </motion.div>
+        </motion.div>
+      </motion.main>
+    );
+  }
+
   const pillar = config.pillars.find((p) => p.id === bottleneckId) || config.pillars[0];
-  const bookingUrl = config.bookingUrl || '';
-  const embedUrl = config.bookingEmbedUrl || '';
   return (
     <motion.main className="fix" {...page}>
-      <BrandLockup subBrand={config.subBrand || 'QUIZ'} size="compact" />
+      <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
       <motion.div variants={v.container} initial="hidden" animate="show">
         <motion.div variants={v.item}>
-          <span className="pill">Your #1 bottleneck: {pillar.name}</span>
-          <h1 className="display">{pillar.fixHeadline || `Fix your ${pillar.name} first.`}</h1>
+          <span className="pill">Your #1 leak: {pillar.name}</span>
+          <h1 className="display">{pillar.fixHeadline || `Fix your ${pillar.name} leak first.`}</h1>
           <p className="subhead">{pillar.fixSubhead}</p>
         </motion.div>
         <motion.section
           className="card video-area"
-          aria-label="Walkthrough video"
+          aria-label="Your training"
           initial={v.mp.initial(scaleIn().hidden)}
           animate={scaleIn().show}
           transition={v.mp.spring({ ...spring.smooth, delay: 0.1 })}
         >
           {pillar.videoUrl ? (
-            <iframe title={`${pillar.name} walkthrough`} src={pillar.videoUrl} allowFullScreen />
+            <iframe title={`${pillar.name} training`} src={pillar.videoUrl} allowFullScreen />
           ) : (
-            <div className="video-placeholder">Video walkthrough coming soon</div>
+            <div className="video-placeholder">
+              {pillar.videoPlaceholder || `Your ${pillar.name} training drops soon — check your email.`}
+            </div>
           )}
         </motion.section>
         <motion.div variants={v.item}>
-          {bookingUrl ? (
-            <motion.a className="cta leopard-cta" href={bookingUrl} whileTap={v.tapButton}>Book a strategy call</motion.a>
-          ) : (
-            <button type="button" className="cta leopard-cta" disabled>Book a strategy call</button>
-          )}
+          <motion.a className="cta leopard-cta" href={dmUrl} whileTap={v.tapButton}>
+            DM me &ldquo;{pillar.name} LEAK&rdquo;
+          </motion.a>
+          <motion.a className="ghost apply-link" href={applyUrl} whileTap={v.tapSubtle}>
+            Ready for 1:1 coaching? Apply here
+          </motion.a>
         </motion.div>
-        <motion.section className="card" aria-label="What happens on the call" variants={v.item}>
-          <h2 className="display">What happens on the call</h2>
-          <ol className="steps-list">
-            {(config.fixSteps || []).map((step, i) => (
-              <li key={step}><span className="step-num">{i + 1}</span>{step.replace('{bottleneck}', pillar.name)}</li>
-            ))}
-          </ol>
-        </motion.section>
-        <motion.section className="card booking-area" aria-label="Book your call" variants={v.item}>
-          {embedUrl ? (
-            <iframe title="Book your strategy call" src={embedUrl} />
-          ) : (
-            <div className="video-placeholder">Booking opens here — add the booking embed link in the coach panel.</div>
-          )}
-        </motion.section>
       </motion.div>
     </motion.main>
   );
@@ -372,7 +536,7 @@ function Admin({ config, onConfigSaved }) {
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'sparkd-quiz-leads.csv'; a.click();
+    a.href = url; a.download = 'stuck-audit-leads.csv'; a.click();
     URL.revokeObjectURL(url);
   }
   async function saveConfig() {
@@ -385,7 +549,7 @@ function Admin({ config, onConfigSaved }) {
 
   return (
     <motion.main className="admin" {...page}>
-      <BrandLockup subBrand={config.subBrand || 'QUIZ'} size="compact" />
+      <BrandLockup subBrand={config.subBrand || 'STUCK AUDIT'} size="compact" />
       <motion.div variants={v.container} initial="hidden" animate="show">
         <motion.div variants={v.item}>
           <p className="eyebrow" style={{ color: 'var(--sazon-gold)', margin: '14px 0 0' }}>Coach</p>
@@ -412,7 +576,10 @@ function Admin({ config, onConfigSaved }) {
                 onClick={() => setSelected(lead)}
               >
                 <span>{lead.name} — {lead.email}</span>
-                <span>{lead.bottleneckPillarId} · {new Date(lead.createdAt).toLocaleDateString()}</span>
+                <span>
+                  {lead.bottleneckPillarId} · source: {lead.source || 'direct'} ·{' '}
+                  {new Date(lead.createdAt).toLocaleDateString()}
+                </span>
               </motion.button>
             ))}
           </motion.section>
@@ -420,11 +587,13 @@ function Admin({ config, onConfigSaved }) {
         {selected ? (
           <motion.section className="card" variants={v.item} initial="hidden" animate="show">
             <h2 className="display">{selected.name}</h2>
-            <p>Email: {selected.email} · Instagram: {selected.instagram || '—'}</p>
+            <p>Email: {selected.email} · Instagram: {selected.instagram || '—'} · Phone: {selected.phone || '—'}</p>
+            <p>Source: {selected.source || 'direct'}{selected.sourceRaw ? ` (raw: ${selected.sourceRaw})` : ''}</p>
+            <p>SMS consent: {selected.smsConsent ? `yes${selected.smsConsentAt ? ` (${new Date(selected.smsConsentAt).toLocaleString()})` : ''}` : 'no'} · Brevo synced: {selected.brevoSynced ? 'yes' : 'no'}</p>
             <p>Qualifiers: {Object.entries(selected.qualifiers || {}).map(([k, val]) => `${k}: ${val}`).join(' · ') || '—'}</p>
             <p>Open answer: {selected.openAnswer || '—'}</p>
             <p>Scores: {(selected.scores || []).map((s) => `${s.name} ${s.raw}/${s.max} (${s.percent}%)`).join(' · ')}</p>
-            <p>Bottleneck: {selected.bottleneckPillarId}</p>
+            <p>Leak: {selected.bottleneckPillarId}</p>
             <h3>Answers</h3>
             <ul>{Object.entries(selected.answers || {}).map(([k, val]) => <li key={k}>{k}: {val}</li>)}</ul>
           </motion.section>
@@ -446,6 +615,8 @@ export function App() {
   const [screen, setScreen] = useState('landing');
   const [result, setResult] = useState(null);
   const [leadName, setLeadName] = useState('');
+  // ?source= is captured once on load and kept in state for the submission.
+  const [sourceRaw] = useState(() => new URLSearchParams(window.location.search).get('source') || '');
 
   useEffect(() => {
     fetchQuiz().then(setConfig).catch(() => setConfig(seedQuiz));
@@ -472,6 +643,7 @@ export function App() {
       <Scorecard
         key="quiz"
         config={config}
+        sourceRaw={sourceRaw}
         onResult={(data, name) => { setResult(data); setLeadName(name); setScreen('results'); }}
       />
     );

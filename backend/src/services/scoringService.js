@@ -1,10 +1,15 @@
 // Pure scoring logic — no I/O.
-// Scale is config-driven (seed: 0/1/2). Per-pillar percent = raw / max,
-// where max = (statements in pillar) x (highest scale value). Pillars have
-// UNEVEN statement counts, so the bottleneck is the lowest PERCENTAGE of
-// max — never the lowest raw sum.
-// Tie handling: the pillar that appears FIRST in config.pillars order wins
-// a tie (deterministic, documented in README, covered by tests).
+// Scale is config-driven (0/1/2). Per-pillar percent = raw / max,
+// where max = (statements in pillar) x (highest scale value).
+// Leak = lowest PERCENTAGE of max — never the lowest raw sum.
+// Tie handling: the pillar that appears FIRST in config.pillars order wins.
+//
+// V2 "IT'S ALL OF IT" rule — checked FIRST, before the lowest-% rule:
+// if EVERY pillar's raw score is <= ALL_RULE_MAX_RAW (3 of 8 with the
+// 4-statement pillars), the result is "all", not a single pillar.
+export const ALL_RESULT_ID = 'all';
+export const ALL_RULE_MAX_RAW = 3;
+
 export function scoreAnswers(config, answers) {
   // 1. Validate every statement has an answer in the configured scale
   const values = new Set(config.scale.map((s) => s.value));
@@ -25,7 +30,12 @@ export function scoreAnswers(config, answers) {
     return { pillarId: pillar.id, name: pillar.name, raw, max, percent };
   });
 
-  // 3. Lowest percentage is the bottleneck (first pillar wins ties)
+  // 3. "IT'S ALL OF IT" — every pillar at or below the raw threshold
+  if (scores.every((s) => s.raw <= ALL_RULE_MAX_RAW)) {
+    return { data: { scores, bottleneckPillarId: ALL_RESULT_ID }, status: 200 };
+  }
+
+  // 4. Lowest percentage is the leak (first pillar wins ties)
   const bottleneck = scores.reduce((lowest, score) =>
     score.percent < lowest.percent ? score : lowest,
   );

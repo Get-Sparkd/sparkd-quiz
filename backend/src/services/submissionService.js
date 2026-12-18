@@ -38,6 +38,7 @@ export function submissionsToCsv(docs) {
   const qualifierIds = [...new Set(docs.flatMap((d) => Object.keys(plainMap(d.qualifiers))))];
   const header = [
     'createdAt', 'name', 'email', 'instagram', 'phone',
+    'smsConsent', 'smsConsentAt', 'source', 'sourceRaw', 'brevoSynced',
     ...qualifierIds.map((id) => `qualifier:${id}`),
     'openAnswer', 'bottleneckPillarId', 'scores',
   ];
@@ -45,6 +46,9 @@ export function submissionsToCsv(docs) {
     const qualifiers = plainMap(d.qualifiers);
     return [
       d.createdAt, d.name, d.email, d.instagram || '', d.phone || '',
+      d.smsConsent ? 'true' : 'false',
+      d.smsConsentAt ? new Date(d.smsConsentAt).toISOString() : '',
+      d.source || '', d.sourceRaw || '', d.brevoSynced ? 'true' : 'false',
       ...qualifierIds.map((id) => qualifiers[id] || ''),
       d.openAnswer || '', d.bottleneckPillarId,
       (d.scores || []).map((s) => `${s.pillarId}:${s.raw}/${s.max} (${s.percent}%)`).join(' '),
