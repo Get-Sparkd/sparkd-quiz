@@ -35,7 +35,7 @@ Funnel: content / ads / DMs → quiz → result email + DM → application → L
 - `hook`: `Find the leak that's keeping you stuck — in under 90 seconds.`
 - `subhead`: `You're putting in the work. Something's leaking. Let's find it.`
 - `steps`:
-  1. `Answer 12 quick questions about your routine`
+  1. `Answer 9 quick questions about your routine`
   2. `See your scores across Effort, Food and Standard`
   3. `Get your #1 leak and how to fix it`
 - `ctaLabel`: `Find my leak`
@@ -53,7 +53,7 @@ People should start answering right away; they give their info once they're inve
 
 Final order on the scrolling scorecard:
 
-1. The 12 statements (grouped in 3 parts)
+1. The 9 statements (grouped in 3 parts)
 2. The 2 qualifier questions
 3. The open question
 4. "Where should I send your results?" → contact fields + SMS consent
@@ -73,27 +73,25 @@ Order matters: on a tie, the first pillar in this list wins.
 
 ---
 
-## 4. The 12 statements (DRAFT — Diana approves voice)
+## 4. The 9 statements (DRAFT — Diana approves voice)
 
 Keep the V1 scale: `0 = Not true yet` (red), `1 = Sometimes` (yellow), `2 = Nailed it` (green).
-High = good. Lowest % = her leak. 4 statements per pillar (max 8 each).
+High = good. Lowest % = her leak. 3 statements per pillar (max 6 each).
+Cut on Dec 17 to keep the quiz short: f4 (cultural foods), e3 (workouts progress), s3 (Monday restarts).
 
 **FOOD**
 - `f1` I know roughly how much protein I eat in a day.
 - `f2` I know roughly how many calories I eat — not just "I eat healthy."
 - `f3` My weekends look about the same as my weekdays.
-- `f4` I keep my cultural foods (rice, tortillas, etc.) in my plan and still see results.
 
 **EFFORT**
 - `e1` I follow a written training plan every time I work out.
 - `e2` I track my weights and try to beat them over time.
-- `e3` My workouts get harder over time instead of staying the same.
 - `e4` I lift weights to change my body — not just cardio and classes.
 
 **STANDARD**
 - `s1` I sleep 7+ hours most nights.
 - `s2` I keep going when life gets busy — holidays, travel, work weeks.
-- `s3` I don't wait until Monday to start over.
 - `s4` I make my workouts a priority, not something I fit in after everyone else.
 
 ---
@@ -138,13 +136,13 @@ turn on Sendblue later without re-collecting consent.
 Keep: per pillar `percent = raw / max`, lowest % = leak, ties → first pillar in order.
 
 **Add the "IT'S ALL OF IT" rule (check this FIRST):**
-- If **every** pillar scores **3 or less out of 8** (≤ 37%), result = `all`.
+- If **every** pillar scores **2 or less out of 6** (≤ 33%), result = `all`.
 - `all` gets no training. It sends her straight to the application.
 
 Store `bottleneckPillarId` as `food` / `effort` / `standard` / `all`.
 Add test cases to `backend/tests/scoring.test.js`:
-1. All three pillars ≤ 3/8 → `all`
-2. One pillar at 4/8, others ≤ 3/8 → NOT `all` (lowest pillar wins)
+1. All three pillars ≤ 2/6 → `all`
+2. One pillar at 3/6, others ≤ 2/6 → NOT `all` (lowest pillar wins)
 3. Tie for lowest between effort and standard → `effort`
 4. Tie between food and effort → `food`
 
@@ -236,10 +234,32 @@ On every successful submission, the backend creates or updates the Brevo contact
 ## 13. Data we keep (Mongo `Submission`)
 
 Add to the model + CSV export: `phone` (already in model), `smsConsent`, `smsConsentAt`,
-`source`, `sourceRaw`, `brevoSynced`. Keep everything V1 already stores (all 12
+`source`, `sourceRaw`, `brevoSynced`, `sheetSynced`. Keep everything V1 already stores (all 9
 answers, scores, qualifiers, open answer, timestamps).
 
-The coach panel CSV export is Diana's "patterns" sheet for now (e.g. "70% said Not true yet to f2"). No Google Sheets integration in V2.
+The coach panel CSV export stays as a backup.
+
+## 13b. Google Sheet (Diana's view) + funnel counts
+
+Sheet: **STUCK Quiz Leads** (in the team@getsparkd.fit Drive). Diana shares it as Editor with the service account. Add `GOOGLE_SERVICE_ACCOUNT_JSON` and `STUCK_SHEET_ID` to env (never commit them).
+
+**Leads tab:** append one row per finished quiz, columns A–W in exactly this order (row 1 already has the headers; never insert or move columns):
+
+A Submitted at (America/Chicago) · B First name · C Email · D Phone · E Instagram · F Source · G Leak · H FOOD score (of 6) · I EFFORT score (of 6) · J STANDARD score (of 6) · K Age range · L Open to coaching · M SMS consent · N One thing to change · O f1 · P f2 · Q f3 · R e1 · S e2 · T e4 · U s1 · V s2 · W s4
+
+Columns X (VA status) and Y (VA notes) are for the VAs. The backend never writes there.
+
+Exact values (the Summary tab counts these strings):
+- Leak: `FOOD`, `EFFORT`, `STANDARD`, `ALL`
+- SMS consent: `Yes` / `No`
+- Age range: `Under 30`, `30–39`, `40–49`, `50+` (en dash)
+- Open to coaching: `Yes`, `Maybe`, `No, I just want free tips`
+- Source: the lowercase list from section 9
+- Answers: 0 / 1 / 2 as numbers
+
+**Funnel counts:** log 3 events in Mongo: `viewed` (landing loads), `started` (first answer tapped), `finished` (submission saved), each with `source` and date. Write one row per date per source to the **Funnel** tab: A Date · B Source · C Viewed · D Started · E Finished (update the row for today/source if it exists). Columns F–G are formulas; don't write there.
+
+If the Sheet write fails, still save to Mongo, still show the result, log it, and set `sheetSynced: false`.
 
 ---
 
@@ -255,7 +275,6 @@ The coach panel CSV export is Diana's "patterns" sheet for now (e.g. "70% said N
 ## 15. NOT in V2 (do not build now)
 
 - Sendblue texts (later — we're only collecting consent now)
-- Google Sheets sync
 - Follow-up email sequence (built in Brevo, not code)
 - Any pricing, checkout, or booking
 
@@ -263,8 +282,8 @@ The coach panel CSV export is Diana's "patterns" sheet for now (e.g. "70% said N
 
 ## 16. Done = all of these pass
 
-1. Open `/?source=dm` on a phone. Answer all 12, both qualifiers, fill contact, leave SMS box unchecked → result shows.
-2. Coach panel shows that lead with `source = dm`, phone in E.164, `smsConsent = false`, all 12 answers.
+1. Open `/?source=dm` on a phone. Answer all 9, both qualifiers, fill contact, leave SMS box unchecked → result shows.
+2. Coach panel shows that lead with `source = dm`, phone in E.164, `smsConsent = false`, all 9 answers.
 3. Same lead appears in Brevo, in the **STUCK Quiz** list, with `STUCK_LEAK` and `QUIZ_SOURCE` filled.
 4. Submit again with the SMS box checked → `smsConsent = true` + timestamp, `SMS_CONSENT = true` in Brevo.
 5. Answer "Not true yet" to everything → result is **ALL** → only the application button shows, link ends in `?source=quiz`.
@@ -272,3 +291,5 @@ The coach panel CSV export is Diana's "patterns" sheet for now (e.g. "70% said N
 7. Fix page with no `videoUrl` shows the placeholder, not a broken player.
 8. No pricing, no booking, no API keys anywhere in the frontend bundle.
 9. `npm test` passes, including the 4 new scoring tests.
+10. The test lead shows up as a row on the Leads tab of the Sheet, and the Summary tab's Total leads goes from 0 to 1.
+11. The Funnel tab shows today's viewed / started / finished for `dm`.
