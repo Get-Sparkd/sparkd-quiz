@@ -108,7 +108,7 @@ export const seedQuiz = {
   statements: [
     { id: 'f1', pillarId: 'food', text: 'I know roughly how much protein I eat in a day.', image: 'f1.webp', imageAlt: 'Chicken burrito bowl with rice, beans and guacamole' },
     { id: 'f2', pillarId: 'food', text: 'I know roughly how many calories I eat — not just "I eat healthy."', image: 'f2.webp', imageAlt: 'Meal-prep containers and a plated weekday lunch on a kitchen counter' },
-    { id: 'f3', pillarId: 'food', text: 'My weekends look about the same as my weekdays.', image: 'f3.webp', imageAlt: 'Weekend family-style table with the same foods as a weekday meal' },
+    { id: 'f3', pillarId: 'food', text: 'My weekends look about the same as my weekdays.', image: 'f3.webp', imageAlt: 'Steak kabobs with grilled peppers and onion on a sharing platter' },
     { id: 'f4', pillarId: 'food', text: 'I keep my cultural foods (rice, tortillas, etc.) in my plan and still see results.', image: 'f4.webp', imageAlt: 'Plated meal with rice, warm tortillas, chicken and beans' },
     { id: 'e1', pillarId: 'effort', text: 'I follow a written training plan every time I work out.', image: 'e1.webp', imageAlt: 'Training notebook and phone beside dumbbells at the gym' },
     { id: 'e2', pillarId: 'effort', text: 'I track my weights and try to beat them over time.', image: 'e2.webp', imageAlt: 'Hand writing weights in a training log book' },
