@@ -1,0 +1,46 @@
+// Thin API client — how calls are made; screens decide what and why.
+const base = import.meta.env.VITE_API_BASE || '';
+
+export async function fetchQuiz() {
+  const res = await fetch(`${base}/api/quiz`);
+  if (!res.ok) throw new Error(`quiz fetch failed: ${res.status}`);
+  const body = await res.json();
+  return body.data;
+}
+
+export async function submitQuiz(payload) {
+  const res = await fetch(`${base}/api/submissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `submit failed: ${res.status}`);
+  return body.data;
+}
+
+function adminHeaders(token) {
+  return { 'x-admin-token': token, 'Content-Type': 'application/json' };
+}
+
+export async function fetchLeads(token) {
+  const res = await fetch(`${base}/api/admin/submissions`, { headers: adminHeaders(token) });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `leads failed: ${res.status}`);
+  return body.data;
+}
+
+export async function saveQuizConfig(token, config) {
+  const res = await fetch(`${base}/api/admin/quiz`, {
+    method: 'PUT',
+    headers: adminHeaders(token),
+    body: JSON.stringify(config),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `save failed: ${res.status}`);
+  return body.data;
+}
+
+export function leadsCsvUrl() {
+  return `${base}/api/admin/submissions/export.csv`;
+}
