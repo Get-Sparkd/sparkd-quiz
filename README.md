@@ -26,7 +26,7 @@ the next step is a DM or the application.
    supersedes the single-page scorecard in Diana's V2 spec §2 — her
    content, scoring and rules are unchanged, only the presentation is
    paged). Calm, mobile-first, lots of white space:
-   - Q1–Q12, one statement per screen, pillar shown as a small eyebrow
+   - Q1–Q9, one statement per screen, pillar shown as a small eyebrow
      ("Part 1 · FOOD"). Large Fraunces statement, 3 big answer pills.
      Tapping an answer selects it (color + spring) and advances after a
      short pause (~420ms). **Back** is always available; earlier answers
@@ -38,11 +38,11 @@ the next step is a DM or the application.
      first name, email, phone, Instagram, and the SMS consent checkbox
      (unchecked by default). Then "Show my results" → a brief
      "Finding your leak..." interstitial → Results.
-   - Sticky progress bar + "Question X of 12" and the compact lockup stay
+   - Sticky progress bar + "Question X of 9" and the compact lockup stay
      on top throughout. Refreshing mid-quiz restarts (state is in-session).
 3. **Results** — "Your results" pill, "[Name], your biggest leak is
    [FOOD / EFFORT / STANDARD]", the leak card (Diana's diagnosis + fix
-   first), a scores card (X/8 with bars; leak tagged "#1 leak"), then
+   first), a scores card (X/6 with bars; leak tagged "#1 leak"), then
    **Watch your fix** (Fix page) and **DM me "[PILLAR] LEAK"**
    (https://ig.me/m/getsparkd), with "I'll reply personally. Your results
    are also in your inbox."
@@ -57,8 +57,11 @@ the next step is a DM or the application.
 
 ## The questions (DRAFT — Diana approves the voice)
 
-Pillars in order (ties → first wins): **FOOD** (f1–f4), **EFFORT** (e1–e4),
-**STANDARD** (s1–s4) — 4 statements each, max 8 per pillar. Full text lives
+Pillars in order (ties → first wins): **FOOD** (f1 f2 f3), **EFFORT**
+(e1 e2 e4), **STANDARD** (s1 s2 s4) — 3 statements each, max 6 per pillar.
+Cut from 12 to 9 on Dec 17 (dropped f4 cultural foods, e3 workouts
+progress, s3 Monday restarts); the remaining ids were kept because they map
+to the Google Sheet's answer columns. Full text lives
 in the seed (`backend/src/data/seedQuiz.js`, mirrored in
 `src/config/quizConfig.js`) and is editable in the coach panel.
 
@@ -70,11 +73,11 @@ Qualifiers (required, not scored): `ageRange` ("How old are you?") and
 
 ## Scoring
 
-- Per pillar: `percent = raw / max` (max = statements × 2 = 8).
+- Per pillar: `percent = raw / max` (max = statements × 2 = 6).
 - **Leak = lowest PERCENTAGE of max.** Ties → first pillar in order
   (FOOD beats EFFORT beats STANDARD).
 - **"IT'S ALL OF IT" rule, checked FIRST:** if every pillar scores
-  **≤ 3/8**, the result is `all` — no training, straight to the application.
+  **≤ 2/6**, the result is `all` — no training, straight to the application.
 - Scoring runs on the backend (`POST /api/submissions`) and is the single
   source of truth. Tests: `backend/tests/` (scoring incl. the 4 V2 cases,
   lead normalization, Brevo payload).
@@ -117,11 +120,34 @@ Everything is config-driven — no code changes needed:
   apply links), save. Stored in Mongo (`QuizConfig`), served by
   `GET /api/quiz`.
 - **Seed file:** `backend/src/data/seedQuiz.js` (mirror:
-  `src/config/quizConfig.js`) — edit both, then re-seed a fresh database.
+  `src/config/quizConfig.js`, a test checks they match). When the seed's
+  questions change, bump `seedVersion`: on boot, a live config with a lower
+  `seedVersion` is replaced by the seed (pillar video URLs are kept).
 - Coach panel lists submissions (leak, source, date), shows one
   submission's full record (contact, phone, consent, Brevo flag,
-  qualifiers, open answer, all 12 answers), and exports leads as CSV —
-  Diana's "patterns" sheet for now (no Google Sheets sync in V2).
+  qualifiers, open answer, all 9 answers), and exports leads as CSV (backup).
+
+## Google Sheet — "STUCK Quiz Leads" (server-side only)
+
+Diana's view of every lead. Tabs: **Summary** (formulas), **Leads**,
+**Funnel**. Never insert, move or rename columns.
+
+- **Leads:** one row per finished quiz, columns A–W: Submitted at (Central),
+  First name, Email, Phone, Instagram, Source, Leak, FOOD / EFFORT /
+  STANDARD score (of 6), Age range, Open to coaching, SMS consent (Yes/No),
+  One thing to change, then the 9 answers (f1 f2 f3 e1 e2 e4 s1 s2 s4,
+  0/1/2). X (VA status) and Y (VA notes) belong to the VAs — never written.
+- **Funnel:** one row per date per source: Date, Source, Viewed, Started,
+  Finished (F–G are formulas). `viewed` = landing loaded, `started` = first
+  answer (both via `POST /api/events`), `finished` = a real submission
+  (server-side only). Counts live in Mongo (`FunnelDay`) and the Sheet row
+  is rewritten with the totals.
+- **Auth:** a Google Cloud service account with the Sheets API enabled.
+  Put its JSON key (raw or base64) in `GOOGLE_SERVICE_ACCOUNT_JSON` and the
+  Sheet id in `STUCK_SHEET_ID` (env only). Share the Sheet with the
+  service account's `client_email` as Editor.
+- If unconfigured or failing, the submission is still saved and the result
+  still shows; it is flagged `sheetSynced: false`.
 
 ## Stack (same as Spark'd Sazon)
 
@@ -142,7 +168,7 @@ Everything is config-driven — no code changes needed:
 cp .env.example .env   # fill in MONGODB_URI, ADMIN_TOKEN, ADMIN_PASSWORD, COACH_EMAILS, BREVO_*
 npm run setup
 npm run dev            # client :5173, server :4000
-npm test               # backend tests (scoring, lead, brevo)
+npm test               # backend tests (scoring, lead, brevo, sheet, admin login)
 npm run build          # frontend build
 ```
 
@@ -156,7 +182,8 @@ for demos, not for collecting leads.
 |---|---|---|
 | `GET /health` | — | `{ status, db }` |
 | `GET /api/quiz` | — | Active quiz config |
-| `POST /api/submissions` | — | Score + store a lead, sync Brevo, return result |
+| `POST /api/submissions` | — | Score + store a lead, sync Brevo + Sheet, count `finished`, return result |
+| `POST /api/events` | — | Count `viewed` / `started` for the funnel |
 | `POST /api/admin/login` | password | Exchange `ADMIN_PASSWORD` for the admin token |
 | `GET /api/admin/submissions` | coach | List submissions |
 | `GET /api/admin/submissions/:id` | coach | One submission + answers |

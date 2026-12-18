@@ -17,6 +17,10 @@ export const env = {
   // Brevo (server-side only — never exposed to the frontend)
   brevoApiKey: process.env.BREVO_API_KEY || '',
   brevoStuckListId: process.env.BREVO_STUCK_LIST_ID || '',
+  // Google Sheet "STUCK Quiz Leads" (server-side only). The service account
+  // JSON key (raw JSON or base64 of it) and the Sheet id live in env only.
+  googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '',
+  stuckSheetId: process.env.STUCK_SHEET_ID || '',
   coachEmails: (process.env.COACH_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())

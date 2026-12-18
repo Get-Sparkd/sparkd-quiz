@@ -5,10 +5,11 @@
 // Tie handling: the pillar that appears FIRST in config.pillars order wins.
 //
 // V2 "IT'S ALL OF IT" rule — checked FIRST, before the lowest-% rule:
-// if EVERY pillar's raw score is <= ALL_RULE_MAX_RAW (3 of 8 with the
-// 4-statement pillars), the result is "all", not a single pillar.
+// if EVERY pillar's raw score is <= ALL_RULE_MAX_RAW (2 of 6 with the
+// 3-statement pillars, since the Dec 17 cut to 9 questions), the result is
+// "all", not a single pillar.
 export const ALL_RESULT_ID = 'all';
-export const ALL_RULE_MAX_RAW = 3;
+export const ALL_RULE_MAX_RAW = 2;
 
 export function scoreAnswers(config, answers) {
   // 1. Validate every statement has an answer in the configured scale

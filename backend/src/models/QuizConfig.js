@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const quizConfigSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true },
+    seedVersion: Number,
     title: String,
     brandName: String,
     subBrand: String,
