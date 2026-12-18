@@ -51,7 +51,7 @@ export const seedQuiz = {
       id: 'fuel',
       name: 'Fuel',
       tagline: 'How you eat and hydrate day to day',
-      accent: '#b98a1c',
+      accent: '#A07C2C',
       diagnosis:
         'When eating is reactive instead of planned, energy, cravings and consistency all wobble through the day. No training plan can out-work an unplanned kitchen, which is why this is worth fixing before anything else.',
       fixFirst:
@@ -64,7 +64,7 @@ export const seedQuiz = {
       id: 'move',
       name: 'Move',
       tagline: 'How consistently you train and move',
-      accent: '#7a5c00',
+      accent: '#85651F',
       diagnosis:
         'The plan is rarely the problem — the repeatable rhythm is. When sessions only happen on motivated days, progress stalls no matter how good the workouts look on paper.',
       fixFirst:
@@ -77,7 +77,7 @@ export const seedQuiz = {
       id: 'recover',
       name: 'Recover',
       tagline: 'Sleep, stress and the habits that hold it together',
-      accent: '#5c4a12',
+      accent: '#6E1423',
       diagnosis:
         'Poor sleep and unmanaged stress quietly tax every other habit you are trying to build. Fix recovery first and Fuel and Move usually rise with it, without adding anything new to your plate.',
       fixFirst:

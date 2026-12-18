@@ -1,0 +1,223 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Spark'd Quiz — design tokens copied from Spark'd Sazon (src/styles/theme.css)
+   White, sleek, lux with gold; burgundy leopard as the splash.
+   Light Mode Only  |  iPhone Optimised  |  Fraunces / DM Sans (bundled)
+   ──────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* ── Typography ──────────────────────────────────────────────────────────── */
+  /* 17px is the recommended minimum for iPhone readability (Apple HIG) */
+  --font-size: 17px;
+
+  --font-weight-normal:   400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  /* ── Base Backgrounds ────────────────────────────────────────────────────── */
+  --background:      #FFFFFF; /* White — page background */
+  --soft-background: #F5F1EA; /* Soft Sand — section dividers, chips */
+  --foreground:      #1C1917; /* Charcoal */
+
+  /* ── Card System ─────────────────────────────────────────────────────────── */
+  --card:            #FFFFFF; /* White — primary surface */
+  --card-foreground: #1C1917;
+
+  /* ── Primary / Accent (Sazon earth palette) ──────────────────────────────── */
+  --primary:            #6E1423;
+  --primary-foreground: #FBF3E4;
+  --secondary:          #F5F1EA;
+  --secondary-foreground: #1C1917;
+  --accent:             #A07C2C;
+  --accent-foreground:  #FBF3E4;
+
+  /* ── Semantic Colors ─────────────────────────────────────────────────────── */
+  --success:     #A39A8B;
+  --warning:     #C5A253;
+  --error:       #8C2B2E;
+  --destructive: #8C2B2E;
+  --destructive-foreground: #FFFFFF;
+
+  /* ── Neutral Palette ─────────────────────────────────────────────────────── */
+  --charcoal:  #1C1917;
+  --gray-900:  #1C1917;
+  --gray-700:  #44403C;
+  --gray-500:  #78716C;
+  --gray-300:  #E0D8C8;
+  --gray-100:  #F5F1EA;
+
+  /* ── Muted ───────────────────────────────────────────────────────────────── */
+  --muted:            #F5F1EA;
+  --muted-foreground: #78716C;
+
+  /* ── Border & Input ──────────────────────────────────────────────────────── */
+  --border:           #EAE3D5;
+  --input-background: #FAF8F4;
+  --ring: #6E1423;
+
+  /* ── Border Radius ───────────────────────────────────────────────────────── */
+  /* Cards use 24px; buttons use 28px; inputs use 20px */
+  --radius: 1.5rem; /* 24px — standard card radius */
+
+  /* ── Card Shadow ─────────────────────────────────────────────────────────── */
+  /* Very soft, natural — no harsh elevation */
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.1);
+
+  /* ── Spark'd palette ───────────────────────────────────────────────────────
+     White, sleek, lux. BLACK is primary (logo, text, numbers, icons, nav);
+     gold is accent only — hairline card borders, thin dividers, the QUIZ
+     in the lockup. Burgundy leopard only on primary CTAs/badges. */
+  --sazon-cream:        #FFFFFF; /* page */
+  --sazon-bone:         #FFFFFF; /* cards */
+  --sazon-surface:      #FAF8F4; /* soft neutral fill / inputs */
+  --sazon-taupe-soft:   #FAF9F6; /* chips, muted panels */
+  --sazon-border:       #E2D3AC; /* hairline gold */
+  --sazon-border-soft:  #F1EBE0;
+  --sazon-espresso:     #111110; /* black text/numbers/icons */
+  --sazon-cocoa:        #44403C;
+  --sazon-muted:        #78716C; /* warm gray body */
+  --sazon-faint:         #A8A29E;
+  --sazon-burgundy:     #6E1423; /* main accent */
+  --sazon-burgundy-deep:#4A0E18;
+  --sazon-burgundy-rgb: 110 20 35;
+  --sazon-gold:         #A07C2C; /* gold-tan */
+  --sazon-gold-deep:    #85651F;
+  --sazon-gold-rgb:     160 124 44;
+  --sazon-taupe:        #A39A8B;
+  --sazon-tan:          #B89B5E;
+  --sazon-cream-text:   #FFF8EC; /* text on burgundy / leopard */
+  --sazon-blush:        #FAF9F6; /* warm tint panel */
+
+  /* ── Functional answer / score tones (quiz only) ─────────────────────────── */
+  --tone-low:  #B3372F;
+  --tone-mid:  #C99A12;
+  --tone-high: #2E7D46;
+}
+
+/* ─── Base Layer ──────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--font-size); /* 17px base */
+  -webkit-text-size-adjust: 100%;
+  width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  scroll-behavior: smooth;
+  scroll-padding-bottom: 120px;
+  background-color: var(--background);
+  padding-top: env(safe-area-inset-top);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--sazon-espresso);
+  font-family: 'DM Sans', -apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.5;
+  width: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+h1 {
+  font-size: 1.875rem;  /* 30px */
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.375rem;  /* 22px */
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+}
+
+h3 {
+  font-size: 1.125rem;  /* 18px */
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+p {
+  font-size: 1rem;      /* 17px body minimum */
+  line-height: 1.55;
+}
+
+label {
+  font-size: 0.9375rem; /* 16px */
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+}
+
+button {
+  font-size: 1rem;      /* 17px */
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+input, textarea, select {
+  font-size: 1rem;      /* 17px — prevents iOS auto-zoom on focus */
+  font-weight: var(--font-weight-normal);
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+/* ── Shimmer animation for skeletons (from Sazon) ──────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.animate-shimmer {
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+/* ── Scrollbar (desktop) ─────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--gray-300);
+  border-radius: 2px;
+}
+
+/* ─── Burgundy leopard (Sazon's real rosette SVG asset, recoloured burgundy) ──
+   No external URL: dark rosettes and gold-tan centres over deep burgundy.
+   Restrained by design — primary CTAs and small badges only. Never a screen
+   background, never behind body text or numbers. Base is dark enough for
+   cream button text. */
+.leopard-cta {
+  color: var(--sazon-cream-text);
+  background-color: #5C1120;
+  background-image: url('../assets/leopard.svg');
+  background-size: 124px 90px;
+  box-shadow: 0 12px 26px rgb(var(--sazon-burgundy-rgb) / 0.30);
+}
+.leopard-cta:hover { filter: brightness(1.10); }
+.leopard-cta:disabled { filter: saturate(0.45) brightness(1.15); box-shadow: none; }
+
+/* Figma-blend elegance: Fraunces display, letterspaced eyebrows (from Sazon). */
+.display {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}

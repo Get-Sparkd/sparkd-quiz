@@ -4,11 +4,19 @@ Diana's lead-gen quiz for Get Sparkd. One scrolling scorecard, 12 statements,
 3 pillars, a #1 bottleneck result, and a per-bottleneck Fix page.
 Free — no payment anywhere.
 
-**Style:** Spark'd Sazon system — white, sleek, lux; black logo/text/numbers;
-gold only as hairlines/small accents; burgundy leopard for the primary CTA
-(currently a CSS pattern approximation in `src/styles.css` — swap in the
-Sazon leopard image asset when available). Red/yellow/green appear only as
-functional answer/score tones.
+**Style:** Spark'd Sazon's actual design system, copied from the Sazon repo —
+not an approximation. Tokens in `src/styles/theme.css` (espresso `#111110`,
+burgundy `#6E1423`, gold `#A07C2C`, hairline gold `#E2D3AC`, 24px cards with
+Sazon's soft shadows, 28px buttons, 20px inputs on `#FAF8F4`); bundled
+Fraunces + DM Sans in `src/styles/fonts.css` + `src/assets/fonts/` (no
+runtime font URLs); Sazon's real `src/assets/leopard.svg` on primary CTAs
+only; Jake's real SPARK'D mark (`src/assets/sparkd-mark.png`) in a live-type
+lockup — SPARK'D in black, QUIZ in gold letterspaced serif — on every
+screen. Animations use Sazon's motion system (`src/lib/motion.js`, the
+`motion` package): its five springs, tap scales, fadeUp/stagger entrances,
+AnimatedOutlet-style page transitions, animated progress + score bars, and
+a burgundy-ring scoring spinner, all reduced-motion aware. Red/yellow/green
+appear only as functional answer/score tones.
 
 ## The flow (what shipped)
 
