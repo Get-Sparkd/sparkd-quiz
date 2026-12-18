@@ -1,20 +1,25 @@
 // The STUCK Audit — V2 seed quiz (Diana's build prompt, 2026-12-17).
 // Questions and result copy are DRAFTS until Diana approves the voice —
 // she edits everything later in the coach panel (or here + re-seed).
-// Structure: ONE scrolling scorecard. Order on the page: 12 statements
-// (3 pillars x 4, max 8 per pillar), then 2 qualifiers, then the open
-// question, then contact fields at the BOTTOM. Scale 0/1/2.
+// Structure (Dec 17: cut from 12 to 9 statements): 9 statements
+// (3 pillars x 3, max 6 per pillar), then 2 qualifiers, then the open
+// question, then contact fields at the END. Scale 0/1/2.
 // Leak = lowest PERCENTAGE of pillar max. Checked FIRST: if every pillar
-// scores <= 3/8, the result is "all" (see scoringService).
+// scores <= 2/6, the result is "all" (see scoringService).
+// Statement ids f1 f2 f3 e1 e2 e4 s1 s2 s4 map to the Google Sheet columns
+// O..W (see googleSheetsService) — keep the ids if you reword a statement.
 export const seedQuiz = {
   slug: 'stuck-audit',
+  // Bump when the seed's questions change: on boot, a live config with a
+  // lower seedVersion is replaced by this seed (pillar video URLs kept).
+  seedVersion: 2,
   title: 'The STUCK Audit',
   brandName: "SPARK'D",
   subBrand: 'STUCK AUDIT',
   hook: "Find the leak that's keeping you stuck — in under 90 seconds.",
   subhead: "You're putting in the work. Something's leaking. Let's find it.",
   steps: [
-    'Answer 12 quick questions about your routine',
+    'Answer 9 quick questions about your routine',
     'See your scores across Effort, Food and Standard',
     'Get your #1 leak and how to fix it',
   ],
@@ -101,14 +106,11 @@ export const seedQuiz = {
     { id: 'f1', pillarId: 'food', text: 'I know roughly how much protein I eat in a day.' },
     { id: 'f2', pillarId: 'food', text: 'I know roughly how many calories I eat — not just "I eat healthy."' },
     { id: 'f3', pillarId: 'food', text: 'My weekends look about the same as my weekdays.' },
-    { id: 'f4', pillarId: 'food', text: 'I keep my cultural foods (rice, tortillas, etc.) in my plan and still see results.' },
     { id: 'e1', pillarId: 'effort', text: 'I follow a written training plan every time I work out.' },
     { id: 'e2', pillarId: 'effort', text: 'I track my weights and try to beat them over time.' },
-    { id: 'e3', pillarId: 'effort', text: 'My workouts get harder over time instead of staying the same.' },
     { id: 'e4', pillarId: 'effort', text: 'I lift weights to change my body — not just cardio and classes.' },
     { id: 's1', pillarId: 'standard', text: 'I sleep 7+ hours most nights.' },
     { id: 's2', pillarId: 'standard', text: 'I keep going when life gets busy — holidays, travel, work weeks.' },
-    { id: 's3', pillarId: 'standard', text: "I don't wait until Monday to start over." },
     { id: 's4', pillarId: 'standard', text: 'I make my workouts a priority, not something I fit in after everyone else.' },
   ],
 };

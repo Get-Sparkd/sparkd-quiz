@@ -23,32 +23,38 @@ function answersByRaw(rawByPillar) {
   return answers;
 }
 
-test('seed: STUCK Audit — 12 statements, pillars food/effort/standard, 4 each (max 8), 0/1/2 scale', () => {
+test('seed: STUCK Audit — 9 statements, pillars food/effort/standard, 3 each (max 6), 0/1/2 scale', () => {
   assert.equal(seedQuiz.slug, 'stuck-audit');
   assert.equal(seedQuiz.title, 'The STUCK Audit');
-  assert.equal(seedQuiz.statements.length, 12);
+  assert.equal(seedQuiz.seedVersion, 2);
+  assert.equal(seedQuiz.statements.length, 9);
   assert.deepEqual(seedQuiz.pillars.map((p) => p.id), ['food', 'effort', 'standard']);
   const counts = seedQuiz.pillars.map(
     (p) => seedQuiz.statements.filter((s) => s.pillarId === p.id).length,
   );
-  assert.deepEqual(counts, [4, 4, 4]);
+  assert.deepEqual(counts, [3, 3, 3]);
   assert.deepEqual(seedQuiz.scale.map((s) => s.value), [0, 1, 2]);
   assert.deepEqual(seedQuiz.statements.map((s) => s.id),
-    ['f1', 'f2', 'f3', 'f4', 'e1', 'e2', 'e3', 'e4', 's1', 's2', 's3', 's4']);
+    ['f1', 'f2', 'f3', 'e1', 'e2', 'e4', 's1', 's2', 's4']);
+});
+
+test('frontend fallback config mirrors the backend seed', async () => {
+  const { seedQuiz: frontendSeed } = await import('../../src/config/quizConfig.js');
+  assert.deepEqual(frontendSeed, seedQuiz);
 });
 
 test('all "Some days" (1) gives 50% everywhere; first pillar (food) wins the tie', () => {
   const result = scoreAnswers(seedQuiz, answersFor(1));
   assert.equal(result.status, 200);
   assert.deepEqual(result.data.scores.map((s) => s.percent), [50, 50, 50]);
-  assert.deepEqual(result.data.scores.map((s) => s.max), [8, 8, 8]);
+  assert.deepEqual(result.data.scores.map((s) => s.max), [6, 6, 6]);
   assert.equal(result.data.bottleneckPillarId, 'food');
 });
 
 test('bottleneck is the lowest PERCENTAGE of max', () => {
-  // food 6/8 = 75% | effort 2/8 = 25% | standard 4/8 = 50% -> effort
-  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 6, effort: 2, standard: 4 }));
-  assert.deepEqual(result.data.scores.map((s) => s.percent), [75, 25, 50]);
+  // food 5/6 = 83% | effort 3/6 = 50% | standard 4/6 = 67% -> effort
+  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 5, effort: 3, standard: 4 }));
+  assert.deepEqual(result.data.scores.map((s) => s.percent), [83, 50, 67]);
   assert.equal(result.data.bottleneckPillarId, 'effort');
 });
 
@@ -65,29 +71,29 @@ test('missing or out-of-scale answer is a numbered 422', () => {
   assert.equal(scoreAnswers(seedQuiz, answersFor(1, { f1: 5 })).status, 422);
 });
 
-// ── V2 §8: the four specified "IT'S ALL OF IT" / tie tests ──────────────────
+// ── "IT'S ALL OF IT" / tie rules (9-question version: <= 2/6) ─────────────
 
-test('V2-1: all three pillars <= 3/8 -> "all"', () => {
-  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 3, effort: 2, standard: 3 }));
+test('ALL-1: all three pillars <= 2/6 -> "all"', () => {
+  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 2, effort: 1, standard: 2 }));
   assert.equal(result.data.bottleneckPillarId, 'all');
-  // Also: everything "Not yet" (0/8 each) -> all
+  // Also: everything "Not yet" (0/6 each) -> all
   assert.equal(scoreAnswers(seedQuiz, answersFor(0)).data.bottleneckPillarId, 'all');
 });
 
-test('V2-2: one pillar at 4/8, others <= 3/8 -> NOT "all" (lowest pillar wins)', () => {
-  // food 3/8, effort 4/8, standard 2/8 -> standard is lowest %, not "all"
-  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 3, effort: 4, standard: 2 }));
+test('ALL-2: one pillar at 3/6, others <= 2/6 -> NOT "all" (lowest pillar wins)', () => {
+  // food 2/6, effort 3/6, standard 1/6 -> standard is lowest %, not "all"
+  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 2, effort: 3, standard: 1 }));
   assert.notEqual(result.data.bottleneckPillarId, 'all');
   assert.equal(result.data.bottleneckPillarId, 'standard');
 });
 
-test('V2-3: tie for lowest between effort and standard -> effort', () => {
-  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 8, effort: 2, standard: 2 }));
+test('TIE-1: tie for lowest between effort and standard -> effort', () => {
+  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 6, effort: 2, standard: 2 }));
   assert.equal(result.data.bottleneckPillarId, 'effort');
 });
 
-test('V2-4: tie between food and effort -> food', () => {
-  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 2, effort: 2, standard: 8 }));
+test('TIE-2: tie between food and effort -> food', () => {
+  const result = scoreAnswers(seedQuiz, answersByRaw({ food: 2, effort: 2, standard: 6 }));
   assert.equal(result.data.bottleneckPillarId, 'food');
 });
 
@@ -100,7 +106,7 @@ test('CSV export carries qualifiers, open answer, source, phone, consent, brevo 
       brevoSynced: false,
       qualifiers: { ageRange: '30–39', coachingInterest: 'Yes' },
       openAnswer: 'Stop skipping breakfast', bottleneckPillarId: 'food',
-      scores: [{ pillarId: 'food', raw: 5, max: 8, percent: 63 }],
+      scores: [{ pillarId: 'food', raw: 5, max: 6, percent: 83 }],
     },
   ]);
   assert.match(csv, /source/);
@@ -109,5 +115,6 @@ test('CSV export carries qualifiers, open answer, source, phone, consent, brevo 
   assert.match(csv, /qualifier:ageRange/);
   assert.match(csv, /30–39/);
   assert.match(csv, /Stop skipping breakfast/);
-  assert.match(csv, /food:5\/8 \(63%\)/);
+  assert.match(csv, /food:5\/6 \(83%\)/);
+  assert.match(csv, /sheetSynced/);
 });
