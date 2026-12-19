@@ -152,7 +152,7 @@ export class QuizController {
     };
     const brevo = await syncBrevoContact(lead);
 
-    // 7. Store the submission with consent, source and sync state
+    // 7. Store the submission in Airtable with consent, source and sync state
     const saved = await saveSubmission({
       quizSlug: config.slug,
       name: lead.name,
@@ -170,7 +170,7 @@ export class QuizController {
       answers: input.answers,
       scores: scored.data.scores,
       bottleneckPillarId: scored.data.bottleneckPillarId,
-    });
+    }, { scale: config.scale });
 
     // 8. Return the result for the results screen
     return {

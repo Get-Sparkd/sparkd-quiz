@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { quizRoutes } from './routes/quizRoutes.js';
-import { dbStatus } from './db/connect.js';
+import { dbStatus } from './db/airtable.js';
 
 export function createApp() {
   const app = express();
@@ -10,7 +10,7 @@ export function createApp() {
 
   app.get('/health', (req, res) => {
     const db = dbStatus();
-    return res.json({ status: 'ok', service: 'sparkd-quiz-backend', db });
+    return res.json({ status: 'ok', service: 'sparkd-quiz-backend', db, storage: 'airtable' });
   });
 
   app.use('/api', quizRoutes());

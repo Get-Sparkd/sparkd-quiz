@@ -1,11 +1,11 @@
 import { createApp } from './app.js';
-import { connectDb } from './db/connect.js';
+import { logStorageStatus } from './db/airtable.js';
 import { seedQuizConfig } from './services/quizService.js';
 import { env } from './config/env.js';
 
 const app = createApp();
 
-await connectDb();
+logStorageStatus();
 await seedQuizConfig();
 
 app.listen(env.port, () => {

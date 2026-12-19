@@ -133,21 +133,26 @@ Everything is config-driven — no code changes needed:
   typed). Then "Edit quiz
   config", edit the JSON (title, hook, pillars, statements, scale labels,
   qualifiers, open question, diagnoses, fix headlines, video URLs, DM /
-  apply links), save. Stored in Mongo (`QuizConfig`), served by
+  apply links), save. Stored in Airtable (Sparkd HQ → **Quiz Config**), served by
   `GET /api/quiz`.
 - **Seed file:** `backend/src/data/seedQuiz.js` (mirror:
-  `src/config/quizConfig.js`) — edit both, then re-seed a fresh database.
+  `src/config/quizConfig.js`) — edit both. The seed is written to Airtable only
+  when the Quiz Config table has no `stuck-audit` row yet.
 - Coach panel lists submissions (leak, source, date), shows one
   submission's full record (contact, phone, consent, Brevo flag,
   qualifiers, open answer, all 12 answers), and exports leads as CSV —
-  Diana's "patterns" sheet for now (no Google Sheets sync in V2).
+  Every submission is also a row in Airtable (Sparkd HQ → **Quiz Leads**):
+  leak, coaching interest, age, source, consent, pillar %s, one column per
+  question, plus a **VA follow-up** status (Yes/Maybe leads start as "New").
 
 ## Stack (same as Spark'd Sazon)
 
 - One repo, one root `.env` (see `.env.example`; never commit a real `.env`,
   keys, or lead data — this repo is PUBLIC)
 - React + Vite frontend at repo root; Node + Express backend in `backend/`
-- MongoDB via mongoose: `QuizConfig`, `Submission`
+- Airtable (REST, no SDK) — Sparkd HQ base: **Quiz Leads** + **Quiz Config**.
+  Fields are read/written by field ID, so columns can be renamed safely.
+  Old Mongo data: `npm --prefix backend run migrate:mongo` (one-time, re-runnable)
 - Vercel Services (`vercel.json`): frontend + `/api` + `/health` on one domain
 - Coach panel login: `POST /api/admin/login` checks the typed password
   against `ADMIN_PASSWORD` (timing-safe, rate-limited, fails closed when
@@ -158,14 +163,14 @@ Everything is config-driven — no code changes needed:
 ## Run locally
 
 ```bash
-cp .env.example .env   # fill in MONGODB_URI, ADMIN_TOKEN, ADMIN_PASSWORD, COACH_EMAILS, BREVO_*
+cp .env.example .env   # fill in AIRTABLE_TOKEN, ADMIN_TOKEN, ADMIN_PASSWORD, COACH_EMAILS, BREVO_*
 npm run setup
 npm run dev            # client :5173, server :4000
 npm test               # backend tests (scoring, lead, brevo)
 npm run build          # frontend build
 ```
 
-Without `MONGODB_URI` the quiz still renders and scores from the seed
+Without `AIRTABLE_TOKEN` the quiz still renders and scores from the seed
 (submissions return `stored: false` and the panel is unavailable) — useful
 for demos, not for collecting leads.
 
