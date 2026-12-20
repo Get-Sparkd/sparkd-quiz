@@ -9,7 +9,12 @@ dotenv.config({ path: path.join(root, 'backend/.env') });
 // Centralized config — fail fast on values the app cannot run without in prod.
 export const env = {
   port: Number(process.env.PORT || 4000),
-  mongodbUri: process.env.MONGODB_URI || '',
+  // Airtable (server-side only). Token = personal access token with
+  // data.records:read + data.records:write on the Sparkd HQ base.
+  airtableToken: process.env.AIRTABLE_TOKEN || '',
+  airtableBaseId: process.env.AIRTABLE_BASE_ID || 'appPqXlxJ0aKC01i4', // Sparkd HQ
+  airtableLeadsTable: process.env.AIRTABLE_LEADS_TABLE || 'tblD4hqhw1wY8C9QO', // Quiz Leads
+  airtableConfigTable: process.env.AIRTABLE_CONFIG_TABLE || 'tblXOKmoU7Q98ICf1', // Quiz Config
   adminToken: process.env.ADMIN_TOKEN || '',
   // Coach panel login password (typed by Diana/Jake; checked server-side,
   // exchanged for adminToken — see adminLoginService). Env only, never code.
