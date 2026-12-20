@@ -50,6 +50,16 @@ export const STATEMENT_FIELDS = {
   s4: 'flduGElpT9DsCinaW',
 };
 
+// Field IDs in "Quiz Funnel" (one row per Central-time day per source).
+export const FUNNEL_FIELDS = {
+  key: 'fldTKr31B5ltF51St', // Key = "YYYY-MM-DD|source" (primary)
+  date: 'fldLAsEAnDqj6tclx',
+  source: 'fldkJVHDSgTDsmALr',
+  viewed: 'fldPHQndKBivQ2vuP',
+  started: 'fldRZHxbknPM11pzk',
+  finished: 'fldplh9rcB7bvVZGx',
+};
+
 // Field IDs in "Quiz Config".
 export const CONFIG_FIELDS = {
   slug: 'fldnvjwSgNq561y9X',

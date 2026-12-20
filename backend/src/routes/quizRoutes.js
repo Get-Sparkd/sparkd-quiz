@@ -17,6 +17,11 @@ export function quizRoutes() {
     return res.status(result.status).json(result);
   });
 
+  router.post('/events', async (req, res) => {
+    const result = await controller.trackEvent(req.body);
+    return res.status(result.status).json(result);
+  });
+
   router.post('/admin/login', async (req, res) => {
     const result = await controller.adminLogin(req.body, req.ip);
     return res.status(result.status).json(result);
