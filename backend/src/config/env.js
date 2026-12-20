@@ -15,6 +15,7 @@ export const env = {
   airtableBaseId: process.env.AIRTABLE_BASE_ID || 'appPqXlxJ0aKC01i4', // Sparkd HQ
   airtableLeadsTable: process.env.AIRTABLE_LEADS_TABLE || 'tblD4hqhw1wY8C9QO', // Quiz Leads
   airtableConfigTable: process.env.AIRTABLE_CONFIG_TABLE || 'tblXOKmoU7Q98ICf1', // Quiz Config
+  airtableFunnelTable: process.env.AIRTABLE_FUNNEL_TABLE || 'tblkvUg5OIYz6aeBP', // Quiz Funnel
   adminToken: process.env.ADMIN_TOKEN || '',
   // Coach panel login password (typed by Diana/Jake; checked server-side,
   // exchanged for adminToken — see adminLoginService). Env only, never code.

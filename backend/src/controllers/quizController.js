@@ -3,6 +3,7 @@ import { getQuizConfig, updateQuizConfig } from '../services/quizService.js';
 import { scoreAnswers } from '../services/scoringService.js';
 import { normalizePhoneE164, normalizeInstagram, normalizeSource } from '../services/leadService.js';
 import { syncBrevoContact } from '../services/brevoService.js';
+import { recordFunnelEvent } from '../services/funnelService.js';
 import { attemptAdminLogin } from '../services/adminLoginService.js';
 import { env } from '../config/env.js';
 import {
@@ -26,6 +27,7 @@ const submissionSchema = z.object({
 
 const configSchema = z.object({
   slug: z.string().optional(),
+  seedVersion: z.number().int().optional(),
   title: z.string().min(1),
   brandName: z.string().optional(),
   subBrand: z.string().optional(),
@@ -69,6 +71,11 @@ const configSchema = z.object({
   statements: z
     .array(z.object({ id: z.string().min(1), pillarId: z.string().min(1), text: z.string().min(1), image: z.string().optional().default(''), imageAlt: z.string().optional().default('') }))
     .min(3),
+});
+
+const eventSchema = z.object({
+  type: z.enum(['viewed', 'started']),
+  source: z.string().optional().default(''),
 });
 
 const loginSchema = z.object({
@@ -172,11 +179,27 @@ export class QuizController {
       bottleneckPillarId: scored.data.bottleneckPillarId,
     }, { scale: config.scale });
 
-    // 8. Return the result for the results screen
+    // 8. Count "finished" in the Quiz Funnel (never blocks)
+    await recordFunnelEvent('finished', source);
+
+    // 9. Return the result for the results screen
     return {
       data: { ...scored.data, stored: saved.data?.stored ?? false, submissionId: saved.data?.id },
       status: 201,
     };
+  }
+
+  async trackEvent(body) {
+    // 1. Only viewed/started come from the browser ("finished" is counted
+    //    server-side on a real submission, so it can't be faked)
+    const parsed = eventSchema.safeParse(body);
+    if (!parsed.success) {
+      return { error: '1. Event type must be viewed or started', status: 422 };
+    }
+    // 2. Same ?source= normalization as submissions
+    const { source } = normalizeSource(parsed.data.source);
+    // 3. Count it (never blocks the quiz)
+    return recordFunnelEvent(parsed.data.type, source);
   }
 
   async updateConfig(body) {

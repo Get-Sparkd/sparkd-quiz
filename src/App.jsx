@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { seedQuiz } from './config/quizConfig.js';
-import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin } from './lib/api.js';
+import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin, trackEvent } from './lib/api.js';
 import { BrandLockup } from './components/BrandLockup.jsx';
 import { resolveQuestionImage } from './lib/questionImages.js';
 import {
@@ -125,7 +125,7 @@ function Scorecard({ config, sourceRaw, onResult }) {
   const advanceTimer = useRef(null);
 
   // Paged flow (Jake's direction, supersedes the V2 single-page scorecard):
-  // one question per screen — 12 statements, qualifier 1, qualifier 2,
+  // one question per screen — 9 statements, qualifier 1, qualifier 2,
   // open question, then ONE contact screen at the very end.
   const qualifierList = config.qualifiers || [];
   const steps = [
@@ -140,6 +140,15 @@ function Scorecard({ config, sourceRaw, onResult }) {
 
   useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
+
+  // Funnel: "started" = her first answer, counted once per visit.
+  const startedSent = useRef(false);
+  useEffect(() => {
+    if (!startedSent.current && Object.keys(answers).length > 0) {
+      startedSent.current = true;
+      trackEvent('started', sourceRaw);
+    }
+  }, [answers, sourceRaw]);
 
   function goTo(next) {
     setDirection(next > step ? 1 : -1);
@@ -723,6 +732,16 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  // Funnel: "viewed" = the landing page loaded (not the coach page or a
+  // direct /fix link), counted once per page load.
+  const viewedSent = useRef(false);
+  useEffect(() => {
+    if (viewedSent.current) return;
+    viewedSent.current = true;
+    if (window.location.hash === '#/admin' || window.location.pathname === '/fix') return;
+    trackEvent('viewed', sourceRaw);
+  }, [sourceRaw]);
 
   useEffect(() => {
     fetchQuiz().then(setConfig).catch(() => setConfig(seedQuiz));
