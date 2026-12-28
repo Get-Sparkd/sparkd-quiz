@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { seedQuiz } from './config/quizConfig.js';
 import { fetchQuiz, submitQuiz, fetchLeads, saveQuizConfig, adminLogin, trackEvent } from './lib/api.js';
+import { dmLink, copyText } from './lib/dm.js';
 import { BrandLockup } from './components/BrandLockup.jsx';
 import { resolveQuestionImage } from './lib/questionImages.js';
 import {
@@ -404,6 +405,18 @@ function ScoresCard({ v, result, leakId }) {
   );
 }
 
+function DmButton({ className, dmUrl, pillarName, whileTap }) {
+  const message = `${pillarName} LEAK`;
+  return (
+    <>
+      <motion.a className={className} href={dmLink(dmUrl, message)} whileTap={whileTap} onClick={() => copyText(message)}>
+        DM me &ldquo;{message}&rdquo;
+      </motion.a>
+      <p className="personal">Message box empty? Just paste &ldquo;{message}&rdquo; and hit send.</p>
+    </>
+  );
+}
+
 export function Results({ config, result, name, onFix, onRetake }) {
   const page = usePageProps();
   const v = useVariants();
@@ -471,9 +484,7 @@ export function Results({ config, result, name, onFix, onRetake }) {
           <motion.button type="button" className="cta leopard-cta" whileTap={v.tapButton} onClick={onFix}>
             Watch your fix
           </motion.button>
-          <motion.a className="cta cta-outline" href={dmUrl} whileTap={v.tapButton}>
-            DM me &ldquo;{bottleneck?.name} LEAK&rdquo;
-          </motion.a>
+          <DmButton className="cta cta-outline" dmUrl={dmUrl} pillarName={bottleneck?.name} whileTap={v.tapButton} />
           <p className="personal">I&rsquo;ll reply personally. Your results are also in your inbox.</p>
           <motion.button type="button" className="ghost" whileTap={v.tapSubtle} onClick={onRetake}>
             Retake the quiz
@@ -536,9 +547,7 @@ export function FixPage({ config, bottleneckId }) {
           )}
         </motion.section>
         <motion.div variants={v.item}>
-          <motion.a className="cta leopard-cta" href={dmUrl} whileTap={v.tapButton}>
-            DM me &ldquo;{pillar.name} LEAK&rdquo;
-          </motion.a>
+          <DmButton className="cta leopard-cta" dmUrl={dmUrl} pillarName={pillar.name} whileTap={v.tapButton} />
           <motion.a className="ghost apply-link" href={applyUrl} whileTap={v.tapSubtle}>
             Ready for 1:1 coaching? Apply here
           </motion.a>
