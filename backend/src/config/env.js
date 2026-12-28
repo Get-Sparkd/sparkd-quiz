@@ -11,7 +11,8 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   // Airtable (server-side only). Token = personal access token with
   // data.records:read + data.records:write on the Sparkd HQ base.
-  airtableToken: process.env.AIRTABLE_TOKEN || '',
+  // AIRTABLE_API_KEY is accepted as an alternative name for the same token.
+  airtableToken: (process.env.AIRTABLE_TOKEN || process.env.AIRTABLE_API_KEY || '').trim(),
   airtableBaseId: process.env.AIRTABLE_BASE_ID || 'appPqXlxJ0aKC01i4', // Sparkd HQ
   airtableLeadsTable: process.env.AIRTABLE_LEADS_TABLE || 'tblD4hqhw1wY8C9QO', // Quiz Leads
   airtableConfigTable: process.env.AIRTABLE_CONFIG_TABLE || 'tblXOKmoU7Q98ICf1', // Quiz Config
